@@ -15,15 +15,15 @@ p{margin:0}
 #top{position:absolute;inset:0 0 auto;padding:calc(6px + var(--t)) 6px 7px;background:var(--oak);border-bottom:2px solid var(--iron);color:#fff}
 #town{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin:0 0 5px;height:33px}
 #town button{height:33px;padding:0 5px;color:#e6d3ad;font-size:15px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
-#pop{justify-self:start}#pop b{color:#fff;font-size:17px}#pop.full b{color:var(--gold)}
+#row #pop{flex:none;min-width:48px;grid-template-columns:auto;justify-items:center;text-align:center}#pop small{grid-column:auto}#pop.full b{color:var(--gold)}
+#town #gear{justify-self:start;width:36px;height:30px;padding:0;border-radius:5px;background:var(--paper);display:grid;place-items:center}#gear svg{width:20px;height:20px;fill:var(--red)}
 #town #age{padding:0 3px}#age b{font:900 19px/1 "Noto Serif TC","Songti TC",serif;color:var(--gold)}#age b span{margin-left:6px;font:700 16px/1 system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
-#top.up b,#top.up #pop{text-shadow:0 1px 2px #000,0 0 3px #000}
+#top.up #town b{text-shadow:0 1px 2px #000,0 0 3px #000}
 #rise{position:absolute;left:0;top:0;height:calc(41px + var(--t));background:linear-gradient(#a32a22,#6f1814);border-right:2px solid var(--gold);transition:width 1s linear}#rise[hidden]{display:none}#town{position:relative}
 #town #flag.full{background:var(--red);color:#fff;outline:2px solid var(--gold)}
 #town #flag{justify-self:end;height:26px;padding:0 7px;border-radius:5px;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;white-space:nowrap}
 #zoom .dev{background:var(--teal);color:#fff;font-size:12px;line-height:1.15;padding:0 8px}#zoom .dev[hidden]{display:none}
 #row{display:flex;gap:4px;max-width:700px;margin:auto}
-#row>button{flex:none;width:36px;height:36px;border-radius:5px;background:var(--paper);display:grid;place-items:center}#row>button svg{width:20px;height:20px;fill:var(--red)}
 #res{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .r{display:grid;grid-template-columns:15px 1fr;column-gap:3px;align-content:center;align-items:center;height:36px;background:#14110ed9;border-radius:5px;padding:1px 4px 3px;position:relative;overflow:hidden}
 .r svg{width:15px;height:15px}
@@ -157,10 +157,10 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 .nd.shut i{border-color:#7b7264;background:#3b342b}.nd.shut svg{fill:#a4977f}.nd.shut canvas{filter:grayscale(1) brightness(.8)}.nd.shut span{color:#c9bda0}.nd.shut u{border-color:#7b7264;color:#c9bda0}.nd.on i{outline:3px solid #fff;outline-offset:2px}
 .pickt{position:sticky;bottom:0;z-index:2;padding:7px 14px 10px;background:var(--paper);border-top:3px solid var(--gold);box-shadow:0 -6px 14px #0005}.pickt .hd{display:flex;align-items:center;gap:8px}.pickt .hd b{font-size:16px;line-height:1.3}.pickt .st{font-size:13px}.pickt .cost{font-size:14px}.pickt .go{min-height:44px;font-size:16px;padding:5px 14px}.pickt .tag{flex:none}.pickt .hd .st{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}.pickt .cost{margin:4px 0 6px}.tag.done{background:#2e6b3a}.tag.run,.tag.plan{background:var(--teal)}.tag.open{background:var(--red)}
 @media(max-width:350px){#nav button{font-size:12px}.kind b{font-size:13px}.crumb{gap:7px}.crumb button{font-size:14px}.crumb b{font-size:17px}}
-@media(max-width:385px){#row>button{width:33px}.r{padding-inline:3px;column-gap:2px;grid-template-columns:13px 1fr}.r svg{width:13px;height:13px}.r b{font-size:13px}.r b s{font-size:10px}}
-@media(max-width:359px){#row,#res{gap:3px}#row>button{width:30px}.r{padding-inline:3px;column-gap:2px;grid-template-columns:12px 1fr}.r svg{width:12px;height:12px}.r b{font-size:11.5px}.r b s{font-size:9px}.r small{font-size:9.5px}}
-#res.k .r{padding-inline:3px;column-gap:2px;grid-template-columns:13px 1fr}#res.k .r svg{width:13px;height:13px}#res.k .r b{font-size:12.5px;letter-spacing:-.2px}#res.k .r b s{font-size:9.5px}
-@media(max-width:374px){#res.k .r b{font-size:11px}#res.k .r b s{font-size:8.5px}}@media(max-width:340px){#res.k .r{padding-inline:2px;grid-template-columns:11px 1fr}#res.k .r svg{width:11px;height:11px}#res.k .r b{font-size:9.5px}#res.k .r b s{font-size:7.5px}}
+@media(max-width:385px){.r{padding-inline:3px;column-gap:2px;grid-template-columns:13px 1fr}.r svg{width:13px;height:13px}.r b{font-size:13px}.r b s{font-size:10px}}
+@media(max-width:359px){#row,#res{gap:3px}.r{padding-inline:3px;column-gap:2px;grid-template-columns:12px 1fr}.r svg{width:12px;height:12px}.r b{font-size:11.5px}.r b s{font-size:9px}.r small{font-size:9.5px}}
+#row.k .r{padding-inline:3px;column-gap:2px;grid-template-columns:13px 1fr}#row.k .r svg{width:13px;height:13px}#row.k .r b{font-size:12.5px;letter-spacing:-.2px}#row.k .r b s{font-size:9.5px}
+@media(max-width:374px){#row.k .r b{font-size:11px}#row.k .r b s{font-size:8.5px}}@media(max-width:340px){#row.k .r{padding-inline:2px;grid-template-columns:11px 1fr}#row.k .r svg{width:11px;height:11px}#row.k .r b{font-size:9.5px}#row.k .r b s{font-size:7.5px}}
 @media(max-width:899px){.war #chips,.war #zoom{top:calc(150px + var(--t))}.open #nav .hit svg{width:40px;height:40px;margin:-4px 0 -4px}.open #nav button:not(.hit) svg{width:30px;height:30px;margin:0;stroke-width:0}.open #nav em{top:3px}.war #sheet{max-height:none;top:calc(152px + var(--t))}}
 @media(min-width:900px){
  #mode{left:0;right:0;width:360px}.open #mode{right:414px}
@@ -229,5 +229,5 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 .safe{margin-top:14px;padding:10px 12px;border-radius:6px;background:var(--tint);font-size:14px;line-height:1.6;text-align:left}.safe p{margin:4px 0 0}#join .safe{background:#ffffff14;color:#e6dfd0}
 #start{align-items:start}#start>.card{margin-top:auto}@media(min-width:900px){#start>.card{margin-bottom:auto}} /* 內容比螢幕高時從最上面開始，可以往下捲 */
 @media(max-width:899px) and (max-height:760px){#join .f~.safe,#join .safe{margin-top:8px}.crest{height:56px}#start h1{font-size:42px}}
-#row>button,#zoom button,.fsb,button.x,#nav button,.crew button{padding:0} /* iPhone 的按鈕預設左右有留白，會把圖示擠到右邊 */
+#zoom button,.fsb,button.x,#nav button,.crew button{padding:0} /* iPhone 的按鈕預設左右有留白，會把圖示擠到右邊 */
 #halt{position:fixed;inset:0;z-index:60;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;color:#fff;background:#15110cf2}#halt h2{margin:0;font-size:30px;color:var(--gold)}#halt p{margin:0;max-width:19em;line-height:1.7}#halt .tick{font-size:52px;font-weight:800;font-variant-numeric:tabular-nums}#halt .go{width:min(320px,82vw);background:var(--gold);color:var(--ink);box-shadow:0 3px 0 #6e5426}
