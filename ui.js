@@ -956,7 +956,7 @@
           if (d.s > 1 || n) top.push(() => mini(p[0], p[1] + Math.min(-d.s * 15 - 12, pic ? ATLAS.f[pic][6] - 7 : 0), f, n ? '#d9ad4f' : '#e84a2c')); return; }
         if (pop) { const e = Math.sin(bl.k * Math.PI) * .13; g.save(); g.translate(p[0], p[1] + d.s * 10); g.scale(1 - e * .4, 1 + e); g.translate(-p[0], -p[1] - d.s * 10); A.blit(g, s, ...p); g.restore(); top.push(() => shine(p[0], p[1], d.s, bl.k, b.x * 7 + b.y)); } else A.blit(g, s, ...p);
         if (b.k === 'pasture') for (let i = 0; i < 4; i++) { const a = i * 2.3 + b.x, s2 = calm ? 0 : Math.sin(t / 4200 + a), o = tp(b.x + 1.1 + i % 2 * .9 + s2 * .4, b.y + 1.5 + i * .33); A.sheep(g, o[0], o[1], .8, { flip: Math.cos(t / 4200 + a) < 0, eat: i % 2 === 0 }); }
-        if (V && b.k === 'center' && V.hp < E.KEEP) { blaze(p[0], p[1], 1 - V.hp / E.KEEP, 1, t); top.push(() => mini(p[0], p[1] - d.s * 18 - 76, V.hp / E.KEEP, hpColor(V.hp))); }
+        if (V && b.k === 'center' && V.hp < E.KEEP) { blaze(p[0], p[1], 1 - V.hp / E.KEEP, 1, t); top.push(() => mini(p[0], p[1] + ATLAS.f['center@' + V.v.age][6] - 8, V.hp / E.KEEP, hpColor(V.hp))); }
         if (b.k === 'smith' && !calm) smoke(p[0] + 33, p[1] - 80, t, 0);
         const st = V && (E.lane(b, 0)[0] || E.lane(b, 2)[0]); if (st) top.push(() => mini(p[0], p[1] - d.s * 18 - 16, (now() - st.s) / st.ms, '#6fe0c8'));
       }]);
@@ -1141,7 +1141,7 @@
   /* ===== 開發者加速：測試用，完成後整段刪除（連同 index.html 的 #dev 與 style.css 的 .dev）=====
      DEV_OPEN 為 true 時人人可用（朋友測試期），改成 false 就只有試玩頁的擁有者看得到；W.off 要留著，快轉過的存檔時間才接得上 */
   if (!online) {
-    const DEV_OPEN = true; let rate = 1, last = Date.now(), agreed = false; const label = () => put('dev', rate > 1 ? `加速 ×${rate}` : '加速');
+    const DEV_OPEN = false; let rate = 1, last = Date.now(), agreed = false; const label = () => put('dev', rate > 1 ? `加速 ×${rate}` : '加速');
     const step = () => { didAct(); E.tick(W, clockNow()); setView(E.view(W, 'me')); };
     PANEL.dev = () => !agreed ? `<h2>測試用加速</h2><p class="sub">這是給測試用的功能，可以快轉時間、補滿資源。使用後會破壞遊戲體驗，已經快轉的進度也不能還原。</p><p class="sub">想正常玩的話，請不要使用。</p><button class="go" data-do="close">不使用，繼續玩</button><button class="link" data-do="devAgree">我知道會破壞體驗，仍要使用</button>` : `<h2>測試用加速</h2><p class="sub">提醒：使用會破壞遊戲體驗，進度不能還原。</p><h3>遊戲速度</h3><div class="seg">${[1, 20, 60, 600].map(n => `<button class="${rate === n ? 'on' : ''}" data-do="devRate:${n}">×${n}</button>`).join('')}</div><h3>快轉</h3><div class="seg">${[[60, '1 小時'], [480, '8 小時'], [1440, '1 天'], [10080, '7 天']].map(([n, t]) => `<button data-do="devSkip:${n}">${t}</button>`).join('')}</div><h3>直接給</h3><div class="two"><button class="go" data-do="devFill">資源補滿</button><button class="go alt" data-do="devDone">完成所有進行中</button></div><button class="link" data-do="devFlags">集滿九面王旗並完成所有研究</button><p class="sub top">「完成所有進行中」包含施工、訓練、研究、升級時代與行軍。加速時電腦村莊也會跟著變快。重新整理後速度回到 ×1。</p>`;
     Object.assign(DO, {
