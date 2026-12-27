@@ -249,7 +249,7 @@
   // 研究時間看時代，單位為小時。這是電腦村莊的時間，真人玩家不會整天在線上，所以快 QUICK 倍
   const STUDY = [0, .5, 4, 11, 16, 16, 16]; for (const k in TECH) TECH[k].time = STUDY[TECH[k].slow || TECH[k].age] * HOUR; // slow：提早一個時代開放的研究，時間仍照原本的時代
   const RISE = 30, ageTime = n => AGE[n].time / RISE; // 真人玩家升級時代快 RISE 倍，最長一次剛好一小時；AGE.time 是電腦村莊的時間
-  const QUICK = 4, EARLY = 2, quickOf = t => QUICK * (TECH[t].age < 3 ? EARLY : 1), studyTime = (v, t) => TECH[t].time / quickOf(t) / (1 + fx(v, 'study')); // 前兩個時代開放的研究再快 EARLY 倍
+  const QUICK = 8, EARLY = 2, quickOf = t => QUICK * (TECH[t].age < 3 ? EARLY : 1), studyTime = (v, t) => TECH[t].time / quickOf(t) / (1 + fx(v, 'study')); // 前兩個時代開放的研究再快 EARLY 倍
 
   const own = (v, k) => v.b.filter(b => b.k === k && !b.w).length;
   // 新手任務：做完就不再出現，之後只有升級時代會發獎勵（AGE 的 gift）
