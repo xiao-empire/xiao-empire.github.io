@@ -369,7 +369,7 @@
   const popFull = v => popCap(v) >= popWith(v, maxOf(v, 'house'));
   const maxOf = (v, k) => k === 'house' ? Math.min(BUILD.house.max, 5 * v.age) : BUILD[k].max || Infinity;
   const atMax = (v, k) => v.b.filter(b => b.k === k).length >= maxOf(v, k);
-  const cap = v => v.npc ? Math.round(110 * Math.pow(1.45, v.tier - 1)) : Math.round((3000 + 300 * Math.min(BUILD.store.max, own(v, 'store'))) * (1 + fx(v, 'cap')));
+  const cap = v => v.npc ? Math.round(110 * Math.pow(1.45, v.tier - 1)) : Math.round((2000 + 300 * Math.min(BUILD.store.max, own(v, 'store'))) * (1 + fx(v, 'cap')));
   const hidden = v => v.npc ? 6 * v.tier : Math.round((20 + 60 * own(v, 'cellar')) * (1 + fx(v, 'hide')));
   const rate = v => clamp(0.55 + 0.1 * own(v, 'market'), 0, 0.85) + fx(v, 'rate');
   /** 每種資源目前有幾名村民 */
