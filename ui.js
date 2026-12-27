@@ -142,8 +142,8 @@
       f.onsubmit = async e => { e.preventDefault(); const how = e.submitter ? e.submitter.value : 'login'; $('err').textContent = ''; try { const r = await api(how, { name: $('nm').value, pass: $('pw').value }); if (!r.ok) { $('err').textContent = r.msg; return; } token = r.token; store.set('cheyang-token', token); begin(r.view); } catch { $('err').textContent = '連不上伺服器，請稍後再試。'; } };
     } else {
       f.innerHTML = saved ? `<button class="go" name="do" value="go">繼續：${esc(saved.p.me.name)}</button><button class="link" name="do" value="new" type="button" data-do="fresh">重新開始</button>` + signRow()
-        : `<label class="f">你的村名<input id="nm" maxlength="12" value="${esc(acct && acct.name || '灰石村')}" autocomplete="off"></label><button class="go" value="new">開始建村</button>` + signRow();
-      f.onsubmit = e => { e.preventDefault(); if (saved) return play(saved); const w = E.create({ seed: Math.floor(Math.random() * 1e6), now: Date.now(), speed: E.PACE }); E.join(w, 'me', E.cleanName($('nm').value) || '灰石村'); play(w); save(true); };
+        : `<label class="f">幫你的城鎮取名（最多 12 個字）<input id="nm" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="go" value="new">開始建村</button>` + signRow();
+      f.onsubmit = e => { e.preventDefault(); if (saved) return play(saved); const name = E.cleanName($('nm').value); if (!name) { $('err').textContent = '請先幫你的城鎮取名'; $('nm').focus(); return; } $('err').textContent = ''; const w = E.create({ seed: Math.floor(Math.random() * 1e6), now: Date.now(), speed: E.PACE }); E.join(w, 'me', name); play(w); save(true); };
     }
   }
   async function boot() {
