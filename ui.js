@@ -762,10 +762,8 @@
   const cam = { town: { x: 0, y: CY, z: 1 }, map: { x: 0, y: 0, z: .8 } };
   const tp = (x, y, z) => A.P(x / 3, y / 3, z), untp = (px, py) => { const a = px / A.U, b = py / (A.U / 2); return [(a + b) / 2 * 3, (b - a) / 2 * 3]; };
   const seen = () => { const wide = innerWidth >= 900; return { cx: wide && panel ? (cv.w - 400) / 2 : cv.w / 2, cy: !wide && panel ? cv.h * .23 : cv.h / 2 }; };
-  /** iPhone 主畫面圖示版：系統回報的高度有時少了狀態列那一段，底部會空一塊，差多少就往下補多少 */
-  function gap() { const d = navigator.standalone === true && innerWidth === screen.width ? screen.height - innerHeight : 0, n = d > 0 && d < 90 ? d : 0; document.documentElement.style.setProperty('--gap', n + 'px'); return n; }
-  function size() { const q = Math.min(2.5, devicePixelRatio || 1), h = innerHeight + gap(); if (q === ratio && cv.w === innerWidth && cv.h === h) return; ratio = q; cv.w = innerWidth; cv.h = h; cv.width = cv.w * ratio; cv.height = cv.h * ratio; }
-  for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, size); size();
+  function size() { const q = Math.min(2.5, devicePixelRatio || 1); if (q === ratio && cv.w === innerWidth && cv.h === innerHeight) return; ratio = q; cv.w = innerWidth; cv.h = innerHeight; cv.width = cv.w * ratio; cv.height = cv.h * ratio; }
+  addEventListener('resize', size); size();
   /* 全螢幕：同一顆鈕進出，按 Esc 或系統手勢離開時圖示也會跟著換。iPhone 沒有這個功能，改成教玩家加到主畫面 */
   const root = document.documentElement, fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement), fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   function fsMark() { root.classList.toggle('fs', fsOn()); for (const b of document.querySelectorAll('.fsb')) b.setAttribute('aria-label', fsOn() ? '離開全螢幕' : '全螢幕'); }
