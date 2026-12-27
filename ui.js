@@ -122,14 +122,17 @@
   let born = 0;
   function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); }
 
-  /** 首頁輪播：從拓荒到核武，每 5 秒換一張；下一張下載好才換，進遊戲後停止 */
+  /** 首頁輪播：六個時代隨機排，每 5 秒換一張；記住最近三次打開時的第一張，這次不從它們開始。下一張下載好才換，進遊戲後停止 */
   function slides() {
     const N = E.AGES.length - 1, box = $('show'), el = [], load = n => el[n] ||= new Promise(ok => { const im = new Image(), i = document.createElement('i'); im.onload = () => { i.style.backgroundImage = `url(hero-${n}.webp)`; box.append(i); setTimeout(() => ok(i), 60); }; im.onerror = () => ok(null); im.src = `hero-${n}.webp`; });
+    const KEY = 'cheyang-show', mix = () => { const a = Array.from({ length: N }, (_, k) => k + 1); for (let i = N - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    let seen = []; try { seen = (localStorage.getItem(KEY) || '').split(',').map(Number).filter(Boolean); } catch { /* 不能儲存時就純隨機 */ }
+    const row = mix(), first = row.findIndex(n => !seen.includes(n)); row.unshift(...row.splice(first, 1)); try { localStorage.setItem(KEY, [row[0], ...seen].slice(0, 3).join()); } catch { /* 同上 */ }
     let on = null; const turn = async n => {
-      const next = n % N + 1, i = await load(n); if ($('start').hidden) return setTimeout(turn, 2000, n);
+      const next = row[(row.indexOf(n) + 1) % N], i = await load(n); if ($('start').hidden) return setTimeout(turn, 2000, n);
       if (i) { if (on) on.classList.remove('on'); (on = i).classList.add('on'); $('era').innerHTML = `${E.AGES[n]}<span>${Array.from({ length: N }, (_, k) => `<u class="${k + 1 === n ? 'on' : ''}"></u>`).join('')}</span>`; load(next); }
       setTimeout(turn, i ? 5000 : 1000, next);
-    }; turn(1);
+    }; turn(row[0]);
   }
   let saved = null;
   const signRow = () => !acct ? '' : acct.name ? `<p class="sub">帳號：${esc(acct.name)}</p>` : '';
@@ -759,8 +762,10 @@
   const cam = { town: { x: 0, y: CY, z: 1 }, map: { x: 0, y: 0, z: .8 } };
   const tp = (x, y, z) => A.P(x / 3, y / 3, z), untp = (px, py) => { const a = px / A.U, b = py / (A.U / 2); return [(a + b) / 2 * 3, (b - a) / 2 * 3]; };
   const seen = () => { const wide = innerWidth >= 900; return { cx: wide && panel ? (cv.w - 400) / 2 : cv.w / 2, cy: !wide && panel ? cv.h * .23 : cv.h / 2 }; };
-  function size() { const q = Math.min(2.5, devicePixelRatio || 1); if (q === ratio && cv.w === innerWidth && cv.h === innerHeight) return; ratio = q; cv.w = innerWidth; cv.h = innerHeight; cv.width = cv.w * ratio; cv.height = cv.h * ratio; }
-  addEventListener('resize', size); size();
+  /** iPhone 主畫面圖示版：系統回報的高度有時少了狀態列那一段，底部會空一塊，差多少就往下補多少 */
+  function gap() { const d = navigator.standalone === true && innerWidth === screen.width ? screen.height - innerHeight : 0, n = d > 0 && d < 90 ? d : 0; document.documentElement.style.setProperty('--gap', n + 'px'); return n; }
+  function size() { const q = Math.min(2.5, devicePixelRatio || 1), h = innerHeight + gap(); if (q === ratio && cv.w === innerWidth && cv.h === h) return; ratio = q; cv.w = innerWidth; cv.h = h; cv.width = cv.w * ratio; cv.height = cv.h * ratio; }
+  for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, size); size();
   /* 全螢幕：同一顆鈕進出，按 Esc 或系統手勢離開時圖示也會跟著換。iPhone 沒有這個功能，改成教玩家加到主畫面 */
   const root = document.documentElement, fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement), fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
   function fsMark() { root.classList.toggle('fs', fsOn()); for (const b of document.querySelectorAll('.fsb')) b.setAttribute('aria-label', fsOn() ? '離開全螢幕' : '全螢幕'); }

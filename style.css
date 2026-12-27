@@ -2,7 +2,7 @@
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#2b4650}
-body{font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--ink);position:fixed;inset:0;user-select:none;-webkit-user-select:none}
+body{font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--ink);position:fixed;inset:0;height:calc(100% + var(--gap,0px));user-select:none;-webkit-user-select:none}
 button,input,select{font:inherit;color:inherit;touch-action:manipulation;margin:0} /* 各家瀏覽器給按鈕的留白不同（iPhone 左右較寬），統一後位置才會一樣 */
 button{cursor:pointer;border:0;background:none;padding:1px 6px;-webkit-appearance:none;appearance:none;text-align:center}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
@@ -19,7 +19,7 @@ p{margin:0}
 #town #gear{justify-self:start;width:36px;height:30px;padding:0;border-radius:5px;background:var(--paper);display:grid;place-items:center}#gear svg{width:20px;height:20px;fill:var(--red)}
 #town #age{padding:0 3px}#age b{font:900 19px/1 "Noto Serif TC","Songti TC",serif;color:var(--gold)}#age b span{margin-left:6px;font:700 16px/1 system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
 #top.up #town b{text-shadow:0 1px 2px #000,0 0 3px #000}
-#rise{position:absolute;left:0;top:0;height:calc(41px + var(--t));background:linear-gradient(#a32a22,#6f1814);border-right:2px solid var(--gold);transition:width 1s linear}#rise[hidden]{display:none}#town{position:relative}
+#rise{position:absolute;left:0;top:var(--t);height:41px;background:linear-gradient(#a32a22,#6f1814);border-right:2px solid var(--gold);transition:width 1s linear}#rise[hidden]{display:none}#town{position:relative}
 #town #flag.full{background:var(--red);color:#fff;outline:2px solid var(--gold)}
 #town #flag{justify-self:end;height:26px;padding:0 7px;border-radius:5px;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;white-space:nowrap}
 #zoom .dev{background:var(--teal);color:#fff;font-size:12px;line-height:1.15;padding:0 8px}#zoom .dev[hidden]{display:none}
@@ -117,7 +117,7 @@ table{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}td,th{pa
 select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;background:#f6efdf;padding:0 12px;font-size:17px;width:100%;user-select:text;-webkit-user-select:text}
 
 /* 首頁：六個時代的畫面輪播，下方漸暗接到文字框 */
-#show{position:fixed;inset:0;pointer-events:none}#show i{position:absolute;inset:0;background:60% min(-1vh,100vh - 405px - .7*max(62vh,126vw))/auto max(62vh,126vw) no-repeat;opacity:0;transition:opacity 1.4s ease-in-out}#show i.on{opacity:1}#show::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#15110c 57%)}
+#show{position:fixed;inset:0 0 calc(-1*var(--gap,0px));pointer-events:none}#show i{position:absolute;inset:0;background:60% min(-1vh,100vh - 405px - .7*max(62vh,126vw))/auto max(62vh,126vw) no-repeat;opacity:0;transition:opacity 1.4s ease-in-out}#show i.on{opacity:1}#show::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#15110c 57%)}
 #era{position:fixed;top:calc(12px + var(--t));left:14px;color:#fff;font:900 20px/1.2 "Noto Serif TC","Songti TC",serif;text-shadow:0 1px 3px #000c,0 0 14px #0009;pointer-events:none}#era span{display:flex;gap:5px;margin-top:7px}#era u{width:16px;height:4px;border-radius:2px;background:#fff7;box-shadow:0 0 3px #0008}#era u.on{background:var(--gold)}
 #start .card{z-index:1}
 #start{position:absolute;inset:0;background:#15110c;display:grid;place-items:end center;padding:16px 16px calc(28px + var(--b));overflow:auto}
