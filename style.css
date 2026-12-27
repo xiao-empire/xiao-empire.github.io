@@ -224,7 +224,7 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 .steps{margin:12px 0;padding-left:1.4em;line-height:1.7}.steps li{margin:6px 0}
 #plat{display:flex;gap:10px;padding:0 16px;--claude-background:var(--teal);--claude-color:#fff;--claude-radius:6px;--claude-height:40px}#plat:has([label]){padding-bottom:16px}#plat>*{flex:none;white-space:nowrap}
 #sheet:has(#plat:not([hidden])){flex-direction:column}#plat{flex:none;width:100%;background:var(--paper)}#sheet:has(#plat:not([hidden]))>#body{flex:0 1 auto}
-#acE{margin:0;font-weight:700;color:#a3271b}#acE:empty{display:none}#start #acE{color:#ffb4a8}#join .go+.go,#body .go+.go.alt{margin-top:10px}
+#acE,#nmE{margin:0;font-weight:700;color:#a3271b}#acE:empty,#nmE:empty{display:none}#nmE{margin-top:8px}#nmE~.go{margin-top:10px}#body .sub+.f{margin-top:8px}#start #acE{color:#ffb4a8}#join .go+.go,#body .go+.go.alt{margin-top:10px}
 #join .sub{color:#cfc6b4}#join .eff{color:#2a2119;text-align:left}#join .go.alt{background:none;color:var(--gold);box-shadow:none;border:2px solid var(--gold)}
 .safe{margin-top:14px;padding:10px 12px;border-radius:6px;background:var(--tint);font-size:14px;line-height:1.6;text-align:left}.safe p{margin:4px 0 0}#join .safe{background:#ffffff14;color:#e6dfd0}
 #start{align-items:start}#start>.card{margin-top:auto}@media(min-width:900px){#start>.card{margin-bottom:auto}} /* 內容比螢幕高時從最上面開始，可以往下捲 */

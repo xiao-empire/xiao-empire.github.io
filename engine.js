@@ -1344,6 +1344,12 @@
       for (const q of who) { if (index(v).get(q.j) && !v.b.some(o => o.i === q.j && o.w)) q.was = q.j; q.j = b.i; hired(q); }
       dirty(v); return yes(`${d.name}開工`);
     },
+    /** 幫自己的城鎮改名，不能跟別的村莊同名；帳號不受影響 */
+    name(w, p, v, a) {
+      const n = typeof a.name === 'string' ? cleanName(a.name) : ''; if (!n) return no('請輸入城鎮名稱'); if (n === v.name) return no('跟現在的名稱一樣');
+      if (Object.values(w.v).some(o => o !== v && o.name.toLowerCase() === n.toLowerCase())) return no('已經有村莊叫這個名字');
+      v.name = p.name = n; return yes(`城鎮改名為${n}`);
+    },
     /** 免費搬移建築，領主廳除外；施工、排程、研究與裡面的村民都照舊 */
     move(w, p, v, a) {
       const b = v.b.find(o => o.i === a.b); if (!b) return no('找不到這座建築'); if (b.k === 'center') return no('領主廳不能搬移');
