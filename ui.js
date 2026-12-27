@@ -762,7 +762,9 @@
   const cam = { town: { x: 0, y: CY, z: 1 }, map: { x: 0, y: 0, z: .8 } };
   const tp = (x, y, z) => A.P(x / 3, y / 3, z), untp = (px, py) => { const a = px / A.U, b = py / (A.U / 2); return [(a + b) / 2 * 3, (b - a) / 2 * 3]; };
   const seen = () => { const wide = innerWidth >= 900; return { cx: wide && panel ? (cv.w - 400) / 2 : cv.w / 2, cy: !wide && panel ? cv.h * .23 : cv.h / 2 }; };
-  function size() { const q = Math.min(2.5, devicePixelRatio || 1); if (q === ratio && cv.w === innerWidth && cv.h === innerHeight) return; ratio = q; cv.w = innerWidth; cv.h = innerHeight; cv.width = cv.w * ratio; cv.height = cv.h * ratio; }
+  /** iPhone 主畫面版：系統一開始少給狀態列那一段高度，之後才補滿。補滿時把多出來的留給底部圖騰，選單才不會跳動；從沒少給過的手機維持原樣 */
+  function tall() { const d = screen.height - innerHeight, on = navigator.standalone === true && innerWidth === screen.width, r = document.documentElement; let more = 0; try { if (on && d > 0 && d < 90) localStorage.setItem('cheyang-gap', d); more = +localStorage.getItem('cheyang-gap') || 0; } catch { /* 不能儲存就當作沒有 */ } r.style.setProperty('--more', more + 'px'); r.classList.toggle('tall', on && more > 0 && d <= 0); }
+  function size() { tall(); const q = Math.min(2.5, devicePixelRatio || 1); if (q === ratio && cv.w === innerWidth && cv.h === innerHeight) return; ratio = q; cv.w = innerWidth; cv.h = innerHeight; cv.width = cv.w * ratio; cv.height = cv.h * ratio; }
   addEventListener('resize', size); size();
   /* 全螢幕：同一顆鈕進出，按 Esc 或系統手勢離開時圖示也會跟著換。iPhone 沒有這個功能，改成教玩家加到主畫面 */
   const root = document.documentElement, fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement), fsCan = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
