@@ -316,6 +316,7 @@
   }
   /** 樹下面的說明與研究按鈕 */
   function techCard(k) {
+    if (!k) return '<div class="pickt"><p>先點發亮的科技，看看它有什麼效果。</p></div>';
     const v = V.v, x = E.TECH[k], s = stateOf(k), at = v.b.find(o => o.k === x.at && !o.w), it = at && E.item(v, at, k), run = s === 'run' && v.b.find(o => (o.q || []).some(q => q.t === k));
     const later = E.running(v).length >= E.LABS || !E.ready(v, k), why = !at ? '' : it.why || (later && E.waiting(v).length >= E.PLAN ? `研究排程已滿 ${E.PLAN} 項` : lacks(x.cost)), time = E.studyTime(v, k);
     const act = coaching() && V.quest.rush && V.quest.go === 'tech:' + k && (s === 'run' || s === 'plan') ? `<button class="go" data-do="rush">新手獎勵：直接完成</button>` : s === 'done' ? '' : run ? `<button class="link" data-do="unmake:${run.i}:0:${k}">取消研究</button>` : s === 'plan' ? `<button class="link" data-do="unplan:${k}">取消排程</button>` : costHTML(x.cost) + (at ? `<button class="go" data-do="make:${at.i}:${k}" ${why ? 'disabled' : ''}>${why || (later ? '排入研究' : '研究')}</button>` : `<button class="go alt" data-do="open:${x.at}">先蓋${bName(x.at)}</button>`);
@@ -348,7 +349,7 @@
       + `<h3>軍事</h3><div class="kinds">${WAR.filter(k => techAt(k).length).map(card).join('')}</div><h3>城鎮與經濟</h3><div class="kinds">${ids.map(card).join('')}</div>`;
   }
   function branchHTML(id) {
-    const k = chosen(id), a = plot(id).all;
+    const k = coaching() && !panel.tap ? null : chosen(id), a = plot(id).all; // 教學時要先點科技，才看得到研究按鈕
     return `<div class="crumb"><b>${bName(id)}</b><span>${doneOf(a)}/${a.length}</span></div>${planHTML()}<div class="lab">${treeHTML(id, k)}${techCard(k)}</div>`;
   }
   /** 研究排程：進行中的幾項與等候的幾項 */
@@ -361,7 +362,7 @@
     const room = Math.floor((V.popCap - V.pop) / (x.pop || 1)), max = x.pop ? Math.max(0, Math.min(room, ...E.RES.map((r, i) => x.cost[i] ? Math.floor(stock(r) / x.cost[i]) : 99))) : 1, why = x.why || (on ? '進行中' : turn ? '已排程' : x.pop && room < 1 ? (E.popFull(v) ? '人口已達上限，可解散騰出空位' : '人口已滿，先蓋農舍') : lacks(x.cost));
     const art = u || E.TECH[t]?.unit ? `<canvas data-unit="${u ? t : E.TECH[t].unit}"${u ? '' : ` data-rank="${E.rankTo(t)}"`}></canvas>` : t === 'villager' ? '<canvas data-vill="1"></canvas>' : t === 'nuke' ? '<canvas data-nuke="1"></canvas>' : '<span class="mk"><svg><use href="#n-up"/></svg></span>';
     const more = u ? `<div class="st">${role(t)}</div><div class="st">${(q => `攻&nbsp;${+q.atk.toFixed(1)} ${dfs()[0]}&nbsp;${+q.df.toFixed(1)} ${dfs()[1]}&nbsp;${+q.dm.toFixed(1)} 速&nbsp;${+q.sp.toFixed(1)} 載&nbsp;${+q.cap.toFixed(1)}`)(E.statOf(v, t))} 人口&nbsp;${u.up}</div>` : t === 'villager' ? '<div class="st">採集資源、蓋建築</div>' : t === 'nuke' ? `<div class="st">重創一座村莊。不佔人口，一次只能存 1 顆。</div><div class="ore">${ORE} 鈾 ${x.ore}</div>` : t === 'age' ? `<div class="st">${V.v.age === 5 ? '城鎮換成核武時代的樣貌，解鎖核彈、防空飛彈、避難所與第六階兵種' : V.v.age === 4 ? '城鎮換成現代樣貌，解鎖槍械、武裝車輛與火藥研究' : '解鎖新建築與兵種'}，全村採集與戰力提升</div><div class="st">完成獎勵：` + E.RES.map((r, i) => `${E.RES_NAME[r]} ${x.gift[i]}`).join('、') + '</div>' : `<div class="st">${E.TECH[t].desc}</div>`;
-    return `<div class="u">${art}<div><b>${x.name}</b>${u ? ` 現有 ${v.u[t] || 0}` : ''} <span class="st">${clock(x.time * 1000 / V.speed)}</span>${more}${costHTML(x.cost)}</div>` + (why && !(x.pop && max) ? `<div class="pick"><button class="go" disabled style="width:100%">${why}</button></div>` : x.pop ? `<div class="pick"><input id="${id}" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.min(max, wish(t)))}" aria-label="${x.name}數量"><button data-do="fill:${id}:${max}">最多 ${max}</button><button class="go" data-do="make:${b.i}:${t}">${u ? '訓練' : '培育'}</button></div>` : `<div class="pick"><button class="go" style="width:100%" data-do="make:${b.i}:${t}">${t === 'age' ? '升級時代' : t === 'nuke' ? '製造' : '研究'}</button></div>`) + '</div>';
+    return `<div class="u">${art}<div><b>${x.name}</b>${u ? ` 現有 ${v.u[t] || 0}` : ''} <span class="st">${clock(x.time * 1000 / V.speed)}</span>${more}${costHTML(x.cost)}</div>` + (why && !(x.pop && max) ? `<div class="pick"><button class="go" disabled style="width:100%">${why}</button></div>` : x.pop ? `<div class="pick"><input id="${id}" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.min(max, 1))}" aria-label="${x.name}數量"><button data-do="fill:${id}:${max}">最多 ${max}</button><button class="go" data-do="make:${b.i}:${t}">${u ? '訓練' : '培育'}</button></div>` : `<div class="pick"><button class="go" style="width:100%" data-do="make:${b.i}:${t}">${t === 'age' ? '升級時代' : t === 'nuke' ? '製造' : '研究'}</button></div>`) + '</div>';
   }
   /* ---- 肥羊：情報與配兵 ---- */
   const intel = id => V.v.intel[id], fatNow = id => { const i = intel(id); return i ? Math.max(0, Math.round(E.guess(i, now(), V.speed) / 5) * 5) : null; };
@@ -631,7 +632,7 @@
   let hubTop = 0; // 從樹狀圖回到總覽時，停在原來的位置
   /** 打開樹狀圖時，把選到的研究捲進畫面 */
   function peek() {
-    const b = $('body'), n = b.querySelector('.nd.on'), a = n.getBoundingClientRect(), o = b.getBoundingClientRect(), low = b.querySelector('.pickt').offsetHeight;
+    const b = $('body'), n = b.querySelector('.nd.on'); if (!n) return; const a = n.getBoundingClientRect(), o = b.getBoundingClientRect(), low = b.querySelector('.pickt').offsetHeight;
     b.scrollTop = Math.max(0, b.scrollTop + a.top - o.top - Math.max(130, o.height - low - a.height - 40));
   }
   function show(p) { panel = p; if (p) { place = null; picks = []; } drawPanel(true); nav(); }
@@ -660,7 +661,7 @@
     const narrow = innerWidth < 900, b = $('bar'), q = $('quest'); $('make').hidden = scene !== 'town' || !!place || picks.length > 0 || narrow && !!panel;
     let h = '';
     if (place && place.move) h = `<div><b>搬移${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span></div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok ? '' : 'disabled'}>${place.ok ? '放這裡' : '放不下'}</button>`;
-    else if (place) { const d = E.BUILD[place.k], w = lacks(d.cost); h = `<div><b>${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span>${costHTML(d.cost)}</div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok && !w ? '' : 'disabled'}>${!place.ok ? '不能蓋這' : w ? '資源不足' : '開工'}</button>`; }
+    else if (place) { const d = E.BUILD[place.k], w = lacks(d.cost); h = `<div><b>${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span>${costHTML(d.cost)}</div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok && !w && !place.wait ? '' : 'disabled'}>${place.wait ? '先選位置' : !place.ok ? '不能蓋這' : w ? '資源不足' : '開工'}</button>`; }
     else if (picks.length) h = `<div><b>已選 ${picks.length} 名村民</b><br><span class="st">點樹、礦、羊群、農田或工地下令</span></div><button class="no" data-do="same">同工作</button><button class="no" data-do="stop">完成</button>`;
     $('jobs').hidden = !!place; b.hidden = !h; if (bar.h !== h) change(b, bar.h = h); q.hidden = !!h || !V.quest || !!V.quest.guide || !!V.quest.war && scene !== 'map' || narrow && !!panel;
   }
@@ -705,12 +706,12 @@
   function startMove(i) { const b = V.v.b.find(o => o.i === i); if (!b) return; scene = 'town'; panel = null; place = { k: b.k, move: i, x: b.x, y: b.y, ok: true }; picks = []; drawPanel(true); nav(); }
   function startPlace(k) {
     if (E.atMax(V.v, k)) return toast(k === 'house' && V.v.age < 4 ? '這個時代的農舍蓋滿了，升級時代可再蓋 5 棟' : `${bName(k)}已達上限 ${E.BUILD[k].max} 座`);
-    scene = 'town'; panel = null; const s = bestSpot(k); if (!s) return toast('沒有空地了，先清掉一些樹'); place = { k, x: s.x, y: s.y, ok: false }; checkPlace(); lookAt(tp(s.x + 1, s.y + 1)); drawPanel(true); nav();
+    scene = 'town'; panel = null; const s = bestSpot(k); if (!s) return toast('沒有空地了，先清掉一些樹'); place = { k, x: s.x, y: s.y, ok: false, wait: coaching(), tip: ['lumber', 'mill', 'quarry'].includes(k) ? { x: s.x, y: s.y } : null }; checkPlace(); lookAt(tp(s.x + 1, s.y + 1)); drawPanel(true); nav();
   }
-  function movePlace(tx, ty) { const p = place, s = E.BUILD[p.k].s, x = Math.floor(tx - s / 2 + .5), y = Math.floor(ty - s / 2 + .5), q = n => Math.max(1, Math.min(E.N - 1 - s, n)); p.x = q(x); p.y = q(y); checkPlace(); bar(); }
+  function movePlace(tx, ty) { const p = place, s = E.BUILD[p.k].s; p.wait = false; const x = Math.floor(tx - s / 2 + .5), y = Math.floor(ty - s / 2 + .5), q = n => Math.max(1, Math.min(E.N - 1 - s, n)); p.x = q(x); p.y = q(y); checkPlace(); bar(); if (coaching()) coach(); }
 
   const DO = {
-    tech(k) { const hub = panel && panel.t === 'tech'; if (k && hub && panel.tab) { panel.sel = k; return drawPanel(); } if (!k) return show({ t: 'tech' }); if (hub) hubTop = $('body').scrollTop; show({ t: 'tech', tab: E.TECH[k].at, sel: k }); peek(); },
+    tech(k) { const hub = panel && panel.t === 'tech'; if (k && hub && panel.tab) { panel.sel = panel.tap = k; return drawPanel(); } if (!k) return show({ t: 'tech' }); if (hub) hubTop = $('body').scrollTop; show({ t: 'tech', tab: E.TECH[k].at, sel: k, tap: k }); peek(); },
     branch(t) { if (panel && panel.t === 'tech') hubTop = $('body').scrollTop; show({ t: 'tech', tab: t }); peek(); }, hub() { show({ t: 'tech' }); $('body').scrollTop = hubTop; }, goal: () => show(panel && ['goal', 'free'].includes(panel.t) ? null : { t: crownReady() ? 'free' : 'goal' }), unit: u => show({ t: 'unit', u }),
     async dismiss(u) { const n = Math.floor(+$('dz').value); document.activeElement?.blur(); if (await send({ type: 'dismiss', u, n })) drawPanel(true); },
     repair: all => send({ type: 'repair', all: !!all }), async fly() { if (await send({ type: 'fly' })) { scene = 'map'; show(null); lookHome(); } },
@@ -791,33 +792,38 @@
   const site = k => { const b = V.v.b.find(o => o.k === k && o.w); if (!b) return null; const n = E.busy(V.v, b); return { b, end: n ? V.v.at + b.w / (E.buildRate(V.v, n) * V.speed) * 1000 : 0 }; };
   /** 現在該按哪裡：css 是畫面上的按鈕，at 是城鎮裡的東西，end 是要等到什麼時候 */
   function guideTo() {
-    const v = V.v, [how, k] = V.quest.go.split(':'), on = i => panel && panel.i === i, tap = b => ({ at: b }); if (how === 'see') return { css: TOUR[k][page][0] }; if (how === 'rally') return on(v.b[0].i) ? { css: `[data-do="rally:${k}"]` } : tap(v.b[0]); const build = s => s.end ? { end: s.end } : { ...(on(s.b.i) ? { css: `[data-do="job:${s.b.i}:1"]` } : tap(s.b)), hire: 1 }; // 工地沒人就先派人去蓋
-    if (how === 'node') { const now = panel && find(panel.i), n = now && now.k === k && E.busy(v, now) < E.NODE[k].w ? now : near(k); return !n ? {} : on(n.i) ? { css: `[data-do="job:${n.i}:1"]` } : tap(n); }
+    const v = V.v, [how, k] = V.quest.go.split(':'), on = i => panel && panel.i === i, at = o => ({ at: o, say: `點發亮的${o.k in E.NODE ? { tree: '樹木', flock: '羊群', rock: '礦石' }[o.k] : bName(o.k)}。` }), tap = (css, say) => ({ css, say });
+    const build = s => s.end ? { end: s.end, say: '村民正在施工，蓋好就能繼續。' } : on(s.b.i) ? tap(`[data-do="job:${s.b.i}:1"]`, '工地還沒有人，按「派 1 人」去蓋。') : { at: s.b, say: '工地還沒有人，點一下工地。' };
+    if (how === 'see') return { css: TOUR[k][page][0] };
+    if (how === 'rally') return on(v.b[0].i) ? tap(`[data-do="rally:${k}"]`, `在「新村民出生後」選「${E.RES_NAME[k]}」。`) : at(v.b[0]);
+    if (how === 'node') { const now = panel && find(panel.i), n = now && now.k === k && E.busy(v, now) < E.NODE[k].w ? now : near(k); return !n ? {} : on(n.i) ? tap(`[data-do="job:${n.i}:1"]`, '按「派 1 人」，一次派一名，要派 2 名。') : at(n); }
     if (how === 'place') {
       const s = V.quest.wait && site(k); if (s) return build(s);
-      return place && place.k === k ? { css: '#bar .go' } : panel && panel.t === 'build' ? { css: `[data-do="build:${k}"]` } : { css: '#make' };
+      if (!place || place.k !== k) return panel && panel.t === 'build' ? tap(`[data-do="build:${k}"]`, `選「${bName(k)}」。`) : tap('#make', '按「建造」。');
+      if (place.wait) return { free: 1, say: place.tip ? `點一個地方來蓋。綠框是建議位置，離${{ lumber: '樹林', mill: '莓果', quarry: '礦石' }[k]}近，少走路；點別的空地也可以。` : '點一塊你喜歡的空地。' };
+      return place.ok ? { css: '#bar .go', free: 1, say: '按「開工」。想換位置，就再點別的空地。' } : { free: 1, say: '這裡不能蓋，換一塊空地。' };
     }
     if (how === 'tech') {
-      const at = E.TECH[k].at, b = v.b.find(o => o.k === at && !o.w), s = !b && site(at); if (!b) return s ? build(s) : { css: '#make' };
-      return panel && panel.t === 'tech' && panel.tab === at ? panel.sel === k ? V.quest.rush ? { css: '[data-do="rush"]' } : { css: `[data-do="make:${b.i}:${k}"]` } : { css: `.nd[data-do="tech:${k}"]` } : on(b.i) ? { css: `[data-do="branch:${at}"]` } : tap(b);
+      const id = E.TECH[k].at, b = v.b.find(o => o.k === id && !o.w), s = !b && site(id), name = E.TECH[k].name; if (!b) return s ? build(s) : {};
+      if (panel && panel.t === 'tech' && panel.tab === id) return panel.tap !== k ? tap(`.nd[data-do="tech:${k}"]`, `點要研究的科技「${name}」。`) : V.quest.rush ? tap('[data-do="rush"]', '按「直接完成」。') : tap(`[data-do="make:${b.i}:${k}"]`, '按「研究」。');
+      return on(b.i) ? tap(`[data-do="branch:${id}"]`, '按「研究」，看這座建築能研究什麼。') : at(b);
     }
-    const run = E.running(v); if (k === 'age' && run.length && E.known(v) < E.AGE[2].tech) return { end: Math.max(...run.map(r => doneAt(r.b, r.q))), lab: 1 }; // 改版前就在教學中的人，研究可能還沒做完
-    const b = v.b[0]; return on(b.i) ? { css: `[data-do="make:${b.i}:${k}"]` } : tap(b);
+    const run = E.running(v); if (k === 'age' && run.length && E.known(v) < E.AGE[2].tech) return { end: Math.max(...run.map(r => doneAt(r.b, r.q))), say: '前面的研究還在進行，做完就能升級。' }; // 改版前就在教學中的人，研究可能還沒做完
+    const b = v.b[0], n = v.p.length + b.q.filter(q => q.t === 'villager').length; return on(b.i) ? tap(`[data-do="make:${b.i}:${k}"]`, k === 'age' ? '按「升級時代」。' : `按「培育」，一次一名。現在 ${n} 名，要到 8 名。`) : at(b);
   }
-  /** 教學中培育的數量先填好 */
-  function wish(t) { if (!coaching()) return 1; const q = V.v.b.reduce((n, b) => n + (b.q || []).filter(o => o.t === t).length, 0); return t === 'villager' ? Math.max(1, 8 - V.v.p.length - q) : 1; }
   /** 這個面板是不是目前這一步要用的；不是就先收起來 */
   function fits() { if (!panel) return true; const [how, k] = V.quest.go.split(':'), t = panel.i && find(panel.i); if (FREE.includes(panel.t)) return true; if (how === 'node') return !!t && t.k === k; if (how === 'place') return panel.t === 'build' || !!t && t.k === k; if (how === 'tech') return panel.t === 'tech' && panel.tab === E.TECH[k].at || !!t && t.k === E.TECH[k].at; return (how === 'make' || how === 'rally') && !!t && t.k === 'center'; }
   function coach() {
     const on = coaching(), was = $('hud').classList.contains('guide'); $('hud').classList.toggle('guide', on); $('tutor').hidden = !on;
     if (!on) { aim = null; $('hud').classList.remove('tour'); if (was && !V.out && !fork && (V.v.age >= E.YOUNG || V.v.b[0].q.some(q => q.t === 'age'))) { step = 0; place = null; setTimeout(() => show({ t: 'grad' }), 0); } return; }
-    const q = V.quest; if (q.done) { if (!claiming) { claiming = true; Promise.resolve().then(() => send({ type: 'quest' })).finally(() => { claiming = false; }); } return; }
+    const q = V.quest, prize = q.done && q.gift; if (q.done && !prize) { if (!claiming) { claiming = true; Promise.resolve().then(() => send({ type: 'quest' })).finally(() => { claiming = false; }); } return; }
     if (scene !== 'town') { scene = 'town'; panel = null; } picks = [];
-    if (step !== q.n) { step = q.n; page = 0; if (place && q.go !== 'place:' + place.k) place = null; if (!fits()) panel = null; drawPanel(true); aim = null; }
-    const a = guideTo(), key = (a.css || '') + (a.at ? a.at.i : ''), old = aim ? aim.key : null; aim = { ...a, key };
-    if (key !== old) { if (a.at) slideTo(a.at); if (a.css) document.querySelector(a.css)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    if (step !== q.n) { step = q.n; page = 0; if (place && q.go !== 'place:' + place.k) place = null; if (!fits() || !q.rush && panel && !FREE.includes(panel.t)) panel = null; drawPanel(true); aim = null; }
+    const a = prize ? { css: '#tutor .go', say: `完成了！獎勵是${E.RES.map((r, i) => q.gift[i] ? `${E.RES_NAME[r]} ${q.gift[i]}` : '').filter(Boolean).join('、')}。` } : guideTo(), key = (a.css || '') + (a.at ? a.at.i : ''), old = aim ? aim.key : null; aim = { ...a, key };
+    if (key !== old) { if (a.at) slideTo(a.at); }
+    if (a.css) document.querySelector(a.css)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // 面板內容變長時也要讓發亮的按鈕留在畫面上
     const e = a.css && document.querySelector(a.css), short = e && e.disabled, l = touring() && TOUR[q.go.slice(4)]; $('hud').classList.toggle('tour', !!l);
-    put('tutor', `<canvas data-vill="1"></canvas><div><small>新手教學 ${q.n}/${q.of}</small><b>${l ? l[page][1] : q.text}</b><p>${l ? l[page][2] : a.lab ? '前面的研究還在進行，做完就能升級。' : short ? '資源還差一點，等村民採回來就能按。' : a.hire ? '工地還沒有人，先派一名村民去蓋。' : q.tip}</p>${a.end ? `<p class="t">還要 ${left(a.end)}</p>` : ''}${l ? `<button class="go" data-do="tour">知道了（${page + 1}/${l.length}）</button>` : ''}</div><i style="width:${(q.n - 1) / q.of * 100}%"></i>`);
+    put('tutor', `<canvas data-vill="1"></canvas><div><small>新手教學 ${q.n}/${q.of}</small><b>${l ? l[page][1] : q.text}</b><p>${l ? l[page][2] : panel || place || prize ? '' : q.tip}</p>${!l && a.say ? `<p class="do">${short ? '資源還差一點，等村民採回來就能按。' : a.say}</p>` : ''}${prize ? '<button class="go" data-do="quest">領取獎勵</button>' : ''}${a.end ? `<p class="t">還要 ${left(a.end)}</p>` : ''}${l ? `<button class="go" data-do="tour">知道了（${page + 1}/${l.length}）</button>` : ''}</div><i style="width:${(q.n - 1) / q.of * 100}%"></i>`);
     const c = $('tutor').querySelector('canvas'); if (!c.dataset.ok) { c.dataset.ok = 1; A.icon(c, 'icon_villager1', 56); }
   }
   /** 換步驟時鏡頭滑過去，不要整個畫面跳一下；手指一碰就直接到位，目標才不會停在畫面外 */
@@ -833,8 +839,8 @@
       else if (aim.at) { const o = find(aim.at.i); if (o) { const m = E.mid(o), p = tp(m.x, m.y), z = cam.town.z, s = o.k in E.NODE ? 1.6 : E.BUILD[o.k].s, w = Math.max(56, s * 27 * z), x = (p[0] - cam.town.x) * z + cv.w / 2, y = (p[1] - (o.k in E.NODE ? 8 : TALL[E.BUILD[o.k].s] * .4) - cam.town.y) * z + cv.h / 2; b = [x - w / 2, y - w / 2, w, w]; } }
     }
     const t = performance.now(); if (!b) { if (aim) aim.box = null; if (r.hidden || aim && (aim.css || aim.at) && t - seen0 < 300) return; r.hidden = true; dim.classList.remove('on'); spot0 = ''; return; }
-    seen0 = t; b = b.map(Math.round); aim.box = b; const [x, y, w, h] = b, k = b.join() + !!aim.at + cv.w + cv.h; if (k === spot0) return; spot0 = k;
-    r.hidden = false; r.classList.toggle('round', !!aim.at); Object.assign(r.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); dim.classList.add('on');
+    seen0 = t; b = b.map(Math.round); aim.box = b; const [x, y, w, h] = b, k = b.join() + !!aim.at + !!aim.free + cv.w + cv.h; if (k === spot0) return; spot0 = k;
+    r.hidden = false; r.classList.toggle('round', !!aim.at); Object.assign(r.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); dim.classList.toggle('on', !aim.free); // 選位置時不變暗，整個城鎮都能點
     const W = Math.max(0, x), T = Math.max(0, y), R = Math.max(0, x + w), B = Math.max(0, y + h);
     [[0, 0, cv.w, T], [0, B, cv.w, Math.max(0, cv.h - B)], [0, T, W, B - T], [R, T, Math.max(0, cv.w - R), B - T]].forEach((q, i) => Object.assign(dim.children[i].style, { left: q[0] + 'px', top: q[1] + 'px', width: q[2] + 'px', height: q[3] + 'px' }));
   }
@@ -882,7 +888,7 @@
   /** 壓住建築夠久就拿起來，同一根手指可以接著拖 */
   function lift(x, y) { const t = V && !coaching() && scene === 'town' && !place && hit(...world(x, y)); if (!t || !E.BUILD[t.k] || t.k === 'center') return; startMove(t.i); lifted = true; hold = grab(x, y); }
   cv.addEventListener('contextmenu', e => e.preventDefault());
-  cv.addEventListener('pointerdown', e => { document.activeElement?.blur(); cv.setPointerCapture(e.pointerId); if (e.isPrimary) ptr.clear(); /* 上一根手指的結束可能沒收到，留著會被當成雙指縮放 */ ptr.set(e.pointerId, [e.clientX, e.clientY]); clearTimeout(longT); if (ptr.size === 1) { const x = e.clientX, y = e.clientY; moved = 0; lifted = false; from = [x, y]; hold = place && onGhost(x, y) ? grab(x, y) : null; longT = setTimeout(() => lift(x, y), LONG); } pinch = 0; });
+  cv.addEventListener('pointerdown', e => { document.activeElement?.blur(); cv.setPointerCapture(e.pointerId); if (e.isPrimary) ptr.clear(); /* 上一根手指的結束可能沒收到，留著會被當成雙指縮放 */ ptr.set(e.pointerId, [e.clientX, e.clientY]); clearTimeout(longT); if (ptr.size === 1) { const x = e.clientX, y = e.clientY; moved = 0; lifted = false; from = [x, y]; hold = place && !place.wait && onGhost(x, y) ? grab(x, y) : null; longT = setTimeout(() => lift(x, y), LONG); } pinch = 0; });
   cv.addEventListener('pointermove', e => {
     const o = ptr.get(e.pointerId); if (!o) return; const c = cam[scene], n = [e.clientX, e.clientY];
     if (ptr.size === 1) { moved = Math.max(moved, Math.hypot(n[0] - from[0], n[1] - from[1])); if (moved > SLIP) clearTimeout(longT); if (moved > 7 && hold && place) { const [a, b] = untp(...world(n[0], n[1])); movePlace(a - hold[0], b - hold[1]); } else if (moved > 7) { c.x -= (n[0] - o[0]) / c.z; c.y -= (n[1] - o[1]) / c.z; bound(); } } ptr.set(e.pointerId, n);
@@ -1080,6 +1086,8 @@
   }
   function ghost(t) {
     const p = place, s = E.BUILD[p.k].s, G = E.gridFor(V.v, p.move), cell = (x, y) => { const ok = x > 0 && y > 0 && x < E.N - 1 && y < E.N - 1 && !G[y * E.N + x] && !E.water(V.v.ts, x, y); A.poly(g, [tp(x, y), tp(x + 1, y), tp(x + 1, y + 1), tp(x, y + 1)], ok ? 'rgba(255,255,255,.42)' : 'rgba(224,40,26,.6)', ok ? '#fff' : '#7d1f1a', 1.2); };
+    if (p.tip) { const { x, y } = p.tip, o = tp(x + s / 2, y + s); A.poly(g, [tp(x, y), tp(x + s, y), tp(x + s, y + s), tp(x, y + s)], 'rgba(70,190,90,.3)', '#3ddc63', 3); if (p.wait || p.x !== x || p.y !== y) { g.font = '700 13px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#10331a'; g.fillStyle = '#d9ffdf'; g.strokeText('建議位置', o[0], o[1] + 12); g.fillText('建議位置', o[0], o[1] + 12); } }
+    if (p.wait) return; // 教學時等玩家自己選位置
     for (let y = p.y; y < p.y + s; y++) for (let x = p.x; x < p.x + s; x++) cell(x, y); g.globalAlpha = p.ok ? .72 + Math.sin(t / 250) * .1 : .4; A.blit(g, A.build(p.k, Math.max(V.v.age, E.BUILD[p.k].age), p.move ? +p.move.slice(1) : 1), ...tp(p.x + s / 2, p.y + s / 2)); g.globalAlpha = 1;
     const d = E.BUILD[p.k].drop; if (d) { const b = { k: p.k, x: p.x, y: p.y, w: 0 }, m = E.mid(b); for (const n of V.v.n) if (d.includes(E.NODE[n.k].res)) { const q = E.mid(n); if (Math.hypot(q.x - m.x, q.y - m.y) < 4) { const o = tp(q.x, q.y); g.beginPath(); g.ellipse(o[0], o[1], 13, 6.5, 0, 0, 7); g.strokeStyle = '#d9ad4f'; g.lineWidth = 2.4; g.stroke(); } } }
   }

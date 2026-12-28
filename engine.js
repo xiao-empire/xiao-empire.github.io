@@ -259,14 +259,14 @@
   const YOUNG = 2, begun = (v, k, n = 1) => v.b.filter(b => b.k === k).length >= n, asked = (v, t) => tech(v, t) || inQueue(v, t) || waiting(v).includes(t), born = v => v.p.length + v.b.reduce((n, b) => n + (b.q || []).filter(q => q.t === 'villager').length, 0);
   const QUESTS = [
     { text: '認識上方的資訊', go: 'see:top', ok: () => false },
-    { text: '點樹木，派 2 名村民伐木', go: 'node:tree', tip: '木材用來蓋房子。點發亮的樹，再按「派 1 人」，派兩次。', ok: v => crew(v).wood >= 2, gift: [36, 0, 0, 30] },
-    { text: '在空地蓋一座農舍', go: 'place:house', tip: '一座農舍多 5 個人口。位置已經幫你選好，按「開工」就行。', wait: 'house', ok: v => own(v, 'house') >= 1, gift: [30, 0, 0, 60] },
-    { text: '讓新村民出生後去伐木', go: 'rally:wood', tip: '在領主廳先選好，之後培育的人一出生就自己去工作，不會站著等。', ok: v => v.rally !== '' },
+    { text: '點樹木，派 2 名村民伐木', go: 'node:tree', tip: '木材用來蓋房子。', ok: v => crew(v).wood >= 2, gift: [36, 0, 0, 30] },
+    { text: '在空地蓋一座農舍', go: 'place:house', tip: '一座農舍多 5 個人口。', wait: 'house', ok: v => own(v, 'house') >= 1, gift: [30, 0, 0, 60] },
+    { text: '讓新村民出生後去伐木', go: 'rally:wood', tip: '先選好，之後培育的人一出生就自己去工作，不會站著等。', ok: v => v.rally !== '' },
     { text: '在領主廳培育到 8 名村民', go: 'make:villager', tip: '人越多，資源來得越快。培育村民要花糧草。', ok: v => born(v) >= 8, gift: [90, 0, 36, 36] },
     { text: '研究藤編背簍', go: 'tech:pack1', tip: '研究會讓城鎮變強。做完 5 項研究才能升級時代。', ok: v => asked(v, 'pack1') },
     { text: '領新手獎勵，直接完成研究', go: 'tech:pack1', rush: 1, tip: '研究平常要等時間到。教學中的研究都送你直接完成，不用等。', ok: v => tech(v, 'pack1') },
     { text: '幫兵營動工', go: 'place:barracks', tip: '兵營是升級時代的必要建築，也能訓練士兵。', ok: v => begun(v, 'barracks') },
-    { text: '派 2 名村民剪羊毛', go: 'node:flock', tip: '研究和升級時代都要羊毛。點羊群，派兩個人過去。', ok: v => crew(v).wool >= 2 },
+    { text: '派 2 名村民剪羊毛', go: 'node:flock', tip: '研究和升級時代都要羊毛。', ok: v => crew(v).wool >= 2 },
     { text: '在樹林旁蓋伐木場', go: 'place:lumber', tip: '村民就近交木材，少走路就採得快。', ok: v => begun(v, 'lumber') },
     { text: '在莓果旁蓋磨坊', go: 'place:mill', tip: '磨坊是糧草的交付點，蓋在莓果叢旁最省路。', ok: v => begun(v, 'mill') },
     { text: '蓋兵營', go: 'place:barracks', tip: '村民正在蓋兵營，完工就能用。', wait: 'barracks', ok: v => own(v, 'barracks') >= 1, gift: [48, 0, 72, 132] },

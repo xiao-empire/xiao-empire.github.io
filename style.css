@@ -255,3 +255,4 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 .msg.post b:not(:first-child){margin-top:14px}.chat h3{margin:6px 0 0}
 
 #tutor .go{pointer-events:auto!important;margin-top:8px;min-height:44px}.guide.tour #nav{filter:none}
+#tutor .do{font-weight:700;color:var(--red,#8c1f1a)}#tutor p:empty{display:none}
