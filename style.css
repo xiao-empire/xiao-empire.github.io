@@ -238,3 +238,4 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 @media(display-mode:standalone),(display-mode:fullscreen){html{height:100vh}}:root.app{height:100vh}
 :root.tall{--b:calc(env(safe-area-inset-bottom,0px) + var(--more,0px))}
 /* 圖騰結束 */
+.msg.post{max-width:94%}.msg.post b{display:block;font-size:16px;margin-bottom:4px}.msg.post span{display:block;padding-left:14px;position:relative;margin-top:4px}.msg.post span::before{content:'';position:absolute;left:2px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--red)}

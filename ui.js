@@ -120,7 +120,7 @@
     E.tick(W, t); begin(E.view(W, 'me')); if (away) { const hit = V.rep.filter(r => r.type === 'def' && r.t > away); toast(hit.length ? `離線期間被攻擊 ${hit.length} 次，守住 ${hit.filter(r => r.win).length} 次${V.rep.some(r => r.fly && r.t > away) ? '，主堡耐久歸零，城鎮已飛到新位置' : ''}` : '離線期間村莊平安'); } if (W.nuked) { delete W.nuked; toast('新增核武時代：蓋好核能研究所就能從現代時代升級，中圈也多了鈾礦營地'); } if (W.brisk) { delete W.brisk; delete W.sooner; toast('遊戲速度變成 2 倍：所有時間減半，你的進度保留'); } if (W.sooner) { delete W.sooner; toast(`開放日提前：中圈第 ${E.openDay(1)} 天，正中央第 ${E.openDay(0)} 天。這次不會淘汰你`); } if (W.redrawn) { delete W.redrawn; toast(`地圖變大並重新分區：外圈先開放，第 ${E.openDay(1)} 天前 30 名晉級中圈，第 ${E.openDay(0)} 天前 10 名進正中央`); } if (W.unwalled) { toast(`城牆已取消：拆掉 ${W.unwalled} 段，資源全數退回`); delete W.unwalled; } if (W.gifted) { delete W.gifted; toast('補發時代升級獎勵，明細在戰報'); } if (W.shrunk) { delete W.shrunk; toast('數值已縮小：資源、費用與戰力一起換算好了'); } if (W.widened) { delete W.widened; toast('城鎮變大了：四周多出空地與資源，原有建築都在中央'); } if (W.joined) { toast(`多了 ${W.joined} 個電腦村莊，地圖也放大了，所有村莊的位置重新安排${W.ninth ? '，新增第九位領主' : ''}`); delete W.joined; delete W.ninth; } if (W.hurried) { delete W.hurried; toast('整局變短了：建造、研究、行軍與採集都變快，你的進度保留'); } if (W.slowed) { delete W.slowed; show({ t: 'goal' }); toast('新增九位領主與王座之戰'); } if (W.moved) { delete W.moved; toast('城鎮已改版：資源、部隊與村民都帶過來了'); } save();
   }
   let born = 0;
-  function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); }
+  function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); setTimeout(() => { if (V && notices() && !(panel && panel.to === 'post')) toast('收到更新公告，在「訊息」的「信件」裡'); }, 3000); }
 
   /** 首頁輪播：六個時代隨機排，每 5 秒換一張；記住最近三次打開時的第一張，這次不從它們開始。下一張下載好才換，進遊戲後停止 */
   function slides() {
@@ -146,14 +146,14 @@
     } else {
       f.innerHTML = saved ? `<button class="go" name="do" value="go">繼續：${esc(saved.p.me.name)}</button><button class="link" name="do" value="new" type="button" data-do="fresh">重新開始</button>` + signRow()
         : `<label class="f">幫你的城鎮取名（最多 12 個字）<input id="nm" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="go" value="new">開始建村</button>` + signRow();
-      f.onsubmit = e => { e.preventDefault(); if (saved) return play(saved); const name = E.cleanName($('nm').value); if (!name) { $('err').textContent = '請先幫你的城鎮取名'; $('nm').focus(); return; } $('err').textContent = ''; const w = E.create({ seed: Math.floor(Math.random() * 1e6), now: Date.now(), speed: E.PACE }); E.join(w, 'me', name); play(w); save(true); };
+      f.onsubmit = e => { e.preventDefault(); if (saved) return play(saved); const name = E.cleanName($('nm').value); if (!name) { $('err').textContent = '請先幫你的城鎮取名'; $('nm').focus(); return; } $('err').textContent = ''; const w = E.create({ seed: Math.floor(Math.random() * 1e6), now: Date.now(), speed: E.PACE }); E.join(w, 'me', name); w.post = newest(); play(w); save(true); };
     }
   }
   async function boot() {
     if (online) { startForm(); if (token) try { const r = await api('view'); if (r.ok) begin(r.view); } catch { $('err').textContent = '連不上伺服器，請稍後再試。'; } return; }
     saved = parse(store.get(KEY)); startForm();
     if (acct && acct.name) { const d = dirty(); skyRead = true; if (!saved) $('join').innerHTML = '<p>正在讀取雲端進度</p>'; try { await meet(d); } catch { skyBad = true; } finally { skyRead = false; if (!W && !fork) startForm(); } }
-    if (window.BUILD) { const d = TRIED.get(); if (d.done) { TRIED.set({ v: d.v, t: d.t }); if (d.done === 'must') $('err').textContent = '更新完成，按「繼續」回到遊戲。'; else if (saved && !W && !fork && (!acct || acct.name)) { play(saved); try { scene = d.scene === 'map' ? 'map' : 'town'; const c = JSON.parse(d.cam); for (const k in cam) Object.assign(cam[k], c[k]); } catch { /* 回到預設位置 */ } nav(); toast('已更新到最新版'); } } }
+    if (window.BUILD) { const d = TRIED.get(); if (d.done) { TRIED.set({ v: d.v, t: d.t }); if (d.done === 'must') $('err').textContent = '更新完成，按「繼續」回到遊戲。'; else if (saved && !W && !fork && (!acct || acct.name)) { play(saved); try { scene = d.scene === 'map' ? 'map' : 'town'; const c = JSON.parse(d.cam); for (const k in cam) Object.assign(cam[k], c[k]); } catch { /* 回到預設位置 */ } nav(); toast(notices() ? '已更新到最新版，改了什麼寫在信件裡' : '已更新到最新版'); } } }
     window.claude?.hot?.snapshot?.(() => ({ save: W ? JSON.stringify(W) : null }));
     window.claude?.hot?.ready?.(d => { const w = d && d.save && parse(d.save); if (w && !W) play(w); });
     try {
@@ -489,15 +489,21 @@
     return `<p class="sub">你在 ${rows.length} 村中第 ${rows.findIndex(r => r.me) + 1} 名</p>${seg}${rows.map((r, i) => `<button class="row ${r.me ? 'me' : ''}" data-do="goto:${r.vid}"><span>${i + 1}　${named(r.name, r.vid)}${r.npc ? ' <span class="tag">電腦</span>' : ''}<br><span class="st">${E.AGES[r.age]}</span></span><span class="n">${fmt(r[by])}</span></button>`).join('')}`;
   }
   /* ---- 信件 ---- */
-  const unread = () => Object.values(V.mail).reduce((n, l) => n + l.filter(m => m.fresh).length, 0);
+  /* 更新公告（updates.js）：看到第幾封記在存檔裡，換裝置不會重複提醒；新開的局從最新一封算起 */
+  const readTo = () => W ? W.post || 0 : +store.get('cheyang-post') || 0, newest = () => UPDATES.reduce((n, u) => Math.max(n, u.id), 0), notices = () => UPDATES.filter(u => u.id > readTo()).length;
+  function noticed() { if (!notices()) return; if (W) { W.post = newest(); save(); } else store.set('cheyang-post', newest()); }
+  const unread = () => Object.values(V.mail).reduce((n, l) => n + l.filter(m => m.fresh).length, 0) + notices();
   const sentAt = m => { const t = m.at || m.t - skew, d = Date.now() - t; return d < 6e4 ? '剛剛' : d < 36e5 ? Math.floor(d / 6e4) + ' 分鐘前' : new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
   function mailHTML() {
     const rows = Object.entries(V.mail).map(([id, l]) => ({ o: V.map.find(o => o.id === id), l })).filter(q => q.o && q.l.length).sort((a, b) => b.l[b.l.length - 1].id - a.l[a.l.length - 1].id), had = new Set(rows.map(q => q.o.id));
     const line = (o, sub, n, on) => `<button class="row${on ? ' new' : ''}" data-do="chat:${o.id}"><span class="ml"><b>${esc(o.name)}</b> ${face(o)} ${xy([o.x, o.y])}<br><span class="st">${sub}</span></span>${n}</button>`;
-    return (rows.map(({ o, l }) => { const m = l[l.length - 1], n = l.filter(q => q.fresh).length; return line(o, (m.me ? '你：' : '') + esc(m.x), `<span class="n st">${n ? `<em class="dot">未讀 ${n}</em>` : sentAt(m)}</span>`, n); }).join('') || '<p class="sub">還沒有信。</p>')
+    const u = UPDATES[UPDATES.length - 1], k = notices(), post = u ? `<button class="row${k ? ' new' : ''}" data-do="notice"><span class="ml"><b>更新公告</b> <span class="tag">官方</span><br><span class="st">${esc(u.title)}</span></span><span class="n st">${k ? `<em class="dot">未讀 ${k}</em>` : sentAt({ at: Date.parse(u.at) })}</span></button>` : '';
+    return post + (rows.map(({ o, l }) => { const m = l[l.length - 1], n = l.filter(q => q.fresh).length; return line(o, (m.me ? '你：' : '') + esc(m.x), `<span class="n st">${n ? `<em class="dot">未讀 ${n}</em>` : sentAt(m)}</span>`, n); }).join('') || '<p class="sub">還沒有信。</p>')
       + `<h3>寫信給</h3>${V.map.filter(o => !o.camp && !o.me && !o.shut && !had.has(o.id)).sort((a, b) => E.dist(V.v, a) - E.dist(V.v, b)).map(o => line(o, `${E.AGES[o.age]}，${E.dist(V.v, o).toFixed(1)} 格`, '')).join('')}`;
   }
+  const noticeHTML = () => `<div class="who"><h2>更新公告</h2><p class="sub">每次更新改了什麼，都寫在這裡</p></div><div class="chat">${[...UPDATES].reverse().map(u => `<div class="msg post"><p><b>${esc(u.title)}</b>${u.x.map(t => `<span>${esc(t)}</span>`).join('')}</p><small>${sentAt({ at: Date.parse(u.at) })}</small></div>`).join('')}</div>`;
   function chatHTML(id) {
+    if (id === 'post') return noticeHTML();
     const o = V.map.find(o => o.id === id), l = V.mail[id] || []; if (!o) return '<h2>找不到這個村莊</h2>';
     return `<div class="who"><h2>${esc(o.name)}</h2><p class="sub">${face(o)} ${xy([o.x, o.y])}　${panel.from && panel.from.t === 'target' ? '<button class="link" data-do="mails">全部信件</button>' : `<button class="link" data-do="goto:${id}">在地圖上查看</button>`}</p></div><div class="chat">${l.map(m => `<div class="msg ${m.me ? 'mine' : ''}"><p>${m.me ? esc(m.x) : mark(m.x, m.pl)}</p><small>${sentAt(m)}</small></div>`).join('') || '<p class="sub">還沒有往來，寫第一封信吧。</p>'}</div>
       ${V.club.offer && V.club.offer.from === id ? `<div class="ask">${offerHTML()}</div>` : ''}${V.club.plea && V.club.plea.from === id ? `<div class="ask">${pleaHTML()}</div>` : ''}<div class="write"><div class="quick">${[['beg', '求饒'], ['peace', '講和'], ['threat', '嗆聲'], ['trash', '垃圾話']].map(([k, n]) => `<button data-do="quick:${k}">${n}</button>`).join('')}</div><div class="pick"><input id="letter" maxlength="120" placeholder="寫給${esc(o.name)}" aria-label="信件內容" enterkeyhint="send" autocomplete="off"><button data-do="mail">寄出</button></div></div>`;
@@ -743,10 +749,11 @@
       const f = panel.from || (panel.t === 'tech' ? { t: 'tech', top: hubTop } : { t: 'report', box: panel.to ? 'mail' : 'war' }); if (f.scene) scene = f.scene; if (f.t === 'target') target = f.id;
       show(f); const o = !panel ? null : f.t === 'target' ? V.map.find(o => o.id === f.id) : f.i ? find(f.i) : null; if (o) focusOn(o); if (f.to) chatEnd(); else $('body').scrollTop = f.top || 0;
     },
+    notice() { show({ t: 'report', box: 'mail', to: 'post' }); noticed(); nav(); },
     chat(id) { show({ t: 'report', box: 'mail', to: id }); chatEnd(); if ((V.mail[id] || []).some(m => m.fresh)) send({ type: 'open', to: id }); },
     quick(k) { const l = Talk.QUICK[k], e = $('letter'); let s = e.value; while (s === e.value) s = l[Math.floor(Math.random() * l.length)]; e.value = s; },
     async mail() { const e = $('letter'), x = e.value.trim(), to = panel.to; if (!x) return toast('信裡還沒寫字'); e.value = ''; if (!await send({ type: 'mail', to, x })) { if ($('letter')) $('letter').value = x; } else if (panel && panel.to === to) chatEnd(); },
-    rep(id) { show({ t: 'report', box: 'war', rep: +id }); if (V.rep.some(r => r.id === +id && r.fresh)) send({ type: 'read', id: +id }); }, readAll(k) { send({ type: k === 'mail' ? 'open' : 'read' }); }, by(k) { panel.by = k; drawPanel(); },
+    rep(id) { show({ t: 'report', box: 'war', rep: +id }); if (V.rep.some(r => r.id === +id && r.fresh)) send({ type: 'read', id: +id }); }, readAll(k) { if (k === 'mail') noticed(); send({ type: k === 'mail' ? 'open' : 'read' }); }, by(k) { panel.by = k; drawPanel(); },
     trip(id) { const m = V.m.find(q => q.id === id), o = m && goal(m); if (o) focusOn(o); },
     goto(id) { const o = V.map.find(m => m.id === id); if (!o) return; if (o.shut) return toast(`${o.name}還要 ${countdown(o.shut)} 才開放`); scene = 'map'; target = id; show({ t: 'target' }); focusOn(o); },
     fresh() { if (V) show({ t: 'fresh' }); else { saved = null; startForm(); } },
