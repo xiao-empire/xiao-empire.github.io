@@ -120,7 +120,7 @@
     E.tick(W, t); begin(E.view(W, 'me')); if (away) { const hit = V.rep.filter(r => r.type === 'def' && r.t > away); toast(hit.length ? `離線期間被攻擊 ${hit.length} 次，守住 ${hit.filter(r => r.win).length} 次${V.rep.some(r => r.fly && r.t > away) ? '，主堡耐久歸零，城鎮已飛到新位置' : ''}` : '離線期間村莊平安'); } if (W.nuked) { delete W.nuked; toast('新增核武時代：蓋好核能研究所就能從現代時代升級，中圈也多了鈾礦營地'); } if (W.brisk) { delete W.brisk; delete W.sooner; toast('遊戲速度變成 2 倍：所有時間減半，你的進度保留'); } if (W.sooner) { delete W.sooner; toast(`開放日提前：中圈第 ${E.openDay(1)} 天，正中央第 ${E.openDay(0)} 天。這次不會淘汰你`); } if (W.redrawn) { delete W.redrawn; toast(`地圖變大並重新分區：外圈先開放，第 ${E.openDay(1)} 天前 30 名晉級中圈，第 ${E.openDay(0)} 天前 10 名進正中央`); } if (W.unwalled) { toast(`城牆已取消：拆掉 ${W.unwalled} 段，資源全數退回`); delete W.unwalled; } if (W.gifted) { delete W.gifted; toast('補發時代升級獎勵，明細在戰報'); } if (W.shrunk) { delete W.shrunk; toast('數值已縮小：資源、費用與戰力一起換算好了'); } if (W.widened) { delete W.widened; toast('城鎮變大了：四周多出空地與資源，原有建築都在中央'); } if (W.joined) { toast(`多了 ${W.joined} 個電腦村莊，地圖也放大了，所有村莊的位置重新安排${W.ninth ? '，新增第九位領主' : ''}`); delete W.joined; delete W.ninth; } if (W.hurried) { delete W.hurried; toast('整局變短了：建造、研究、行軍與採集都變快，你的進度保留'); } if (W.slowed) { delete W.slowed; show({ t: 'goal' }); toast('新增九位領主與王座之戰'); } if (W.moved) { delete W.moved; toast('城鎮已改版：資源、部隊與村民都帶過來了'); } save();
   }
   let born = 0;
-  function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); setTimeout(() => { if (V && notices() && !(panel && panel.to === 'post')) toast('收到更新公告，在「訊息」的「信件」裡'); }, 3000); }
+  function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); if (aim) { aim = null; coach(); } setTimeout(() => { if (V && notices() && !(panel && panel.to === 'post')) toast('收到更新公告，在「訊息」的「信件」裡'); }, 3000); }
 
   /** 首頁輪播：六個時代隨機排，每 5 秒換一張；記住最近三次打開時的第一張，這次不從它們開始。下一張下載好才換，進遊戲後停止 */
   function slides() {
@@ -318,7 +318,7 @@
   function techCard(k) {
     const v = V.v, x = E.TECH[k], s = stateOf(k), at = v.b.find(o => o.k === x.at && !o.w), it = at && E.item(v, at, k), run = s === 'run' && v.b.find(o => (o.q || []).some(q => q.t === k));
     const later = E.running(v).length >= E.LABS || !E.ready(v, k), why = !at ? '' : it.why || (later && E.waiting(v).length >= E.PLAN ? `研究排程已滿 ${E.PLAN} 項` : lacks(x.cost)), time = E.studyTime(v, k);
-    const act = s === 'done' ? '' : run ? `<button class="link" data-do="unmake:${run.i}:0:${k}">取消研究</button>` : s === 'plan' ? `<button class="link" data-do="unplan:${k}">取消排程</button>` : costHTML(x.cost) + (at ? `<button class="go" data-do="make:${at.i}:${k}" ${why ? 'disabled' : ''}>${why || (later ? '排入研究' : '研究')}</button>` : `<button class="go alt" data-do="open:${x.at}">先蓋${bName(x.at)}</button>`);
+    const act = coaching() && V.quest.rush && V.quest.go === 'tech:' + k && (s === 'run' || s === 'plan') ? `<button class="go" data-do="rush">新手獎勵：直接完成</button>` : s === 'done' ? '' : run ? `<button class="link" data-do="unmake:${run.i}:0:${k}">取消研究</button>` : s === 'plan' ? `<button class="link" data-do="unplan:${k}">取消排程</button>` : costHTML(x.cost) + (at ? `<button class="go" data-do="make:${at.i}:${k}" ${why ? 'disabled' : ''}>${why || (later ? '排入研究' : '研究')}</button>` : `<button class="go alt" data-do="open:${x.at}">先蓋${bName(x.at)}</button>`);
     return `<div class="pickt"><div class="hd"><b>${x.name}</b><span class="tag ${s}">${NOTE[s]}</span><span class="st">${s === 'done' ? E.AGES[x.age] : run ? left(doneAt(run, run.q.find(q => q.t === k))) : clock(time * 1000 / V.speed)}</span></div><p class="st">${x.desc}</p>${x.unit ? swap(k, s === 'done') : ''}${act}</div>`;
   }
   /** 換裝研究：列出研究前後的單兵數值 */
@@ -361,7 +361,7 @@
     const room = Math.floor((V.popCap - V.pop) / (x.pop || 1)), max = x.pop ? Math.max(0, Math.min(room, ...E.RES.map((r, i) => x.cost[i] ? Math.floor(stock(r) / x.cost[i]) : 99))) : 1, why = x.why || (on ? '進行中' : turn ? '已排程' : x.pop && room < 1 ? (E.popFull(v) ? '人口已達上限，可解散騰出空位' : '人口已滿，先蓋農舍') : lacks(x.cost));
     const art = u || E.TECH[t]?.unit ? `<canvas data-unit="${u ? t : E.TECH[t].unit}"${u ? '' : ` data-rank="${E.rankTo(t)}"`}></canvas>` : t === 'villager' ? '<canvas data-vill="1"></canvas>' : t === 'nuke' ? '<canvas data-nuke="1"></canvas>' : '<span class="mk"><svg><use href="#n-up"/></svg></span>';
     const more = u ? `<div class="st">${role(t)}</div><div class="st">${(q => `攻&nbsp;${+q.atk.toFixed(1)} ${dfs()[0]}&nbsp;${+q.df.toFixed(1)} ${dfs()[1]}&nbsp;${+q.dm.toFixed(1)} 速&nbsp;${+q.sp.toFixed(1)} 載&nbsp;${+q.cap.toFixed(1)}`)(E.statOf(v, t))} 人口&nbsp;${u.up}</div>` : t === 'villager' ? '<div class="st">採集資源、蓋建築</div>' : t === 'nuke' ? `<div class="st">重創一座村莊。不佔人口，一次只能存 1 顆。</div><div class="ore">${ORE} 鈾 ${x.ore}</div>` : t === 'age' ? `<div class="st">${V.v.age === 5 ? '城鎮換成核武時代的樣貌，解鎖核彈、防空飛彈、避難所與第六階兵種' : V.v.age === 4 ? '城鎮換成現代樣貌，解鎖槍械、武裝車輛與火藥研究' : '解鎖新建築與兵種'}，全村採集與戰力提升</div><div class="st">完成獎勵：` + E.RES.map((r, i) => `${E.RES_NAME[r]} ${x.gift[i]}`).join('、') + '</div>' : `<div class="st">${E.TECH[t].desc}</div>`;
-    return `<div class="u">${art}<div><b>${x.name}</b>${u ? ` 現有 ${v.u[t] || 0}` : ''} <span class="st">${clock(x.time * 1000 / V.speed)}</span>${more}${costHTML(x.cost)}</div>` + (why && !(x.pop && max) ? `<div class="pick"><button class="go" disabled style="width:100%">${why}</button></div>` : x.pop ? `<div class="pick"><input id="${id}" type="number" inputmode="numeric" min="1" value="1" aria-label="${x.name}數量"><button data-do="fill:${id}:${max}">最多 ${max}</button><button class="go" data-do="make:${b.i}:${t}">${u ? '訓練' : '培育'}</button></div>` : `<div class="pick"><button class="go" style="width:100%" data-do="make:${b.i}:${t}">${t === 'age' ? '升級時代' : t === 'nuke' ? '製造' : '研究'}</button></div>`) + '</div>';
+    return `<div class="u">${art}<div><b>${x.name}</b>${u ? ` 現有 ${v.u[t] || 0}` : ''} <span class="st">${clock(x.time * 1000 / V.speed)}</span>${more}${costHTML(x.cost)}</div>` + (why && !(x.pop && max) ? `<div class="pick"><button class="go" disabled style="width:100%">${why}</button></div>` : x.pop ? `<div class="pick"><input id="${id}" type="number" inputmode="numeric" min="1" value="${Math.max(1, Math.min(max, wish(t)))}" aria-label="${x.name}數量"><button data-do="fill:${id}:${max}">最多 ${max}</button><button class="go" data-do="make:${b.i}:${t}">${u ? '訓練' : '培育'}</button></div>` : `<div class="pick"><button class="go" style="width:100%" data-do="make:${b.i}:${t}">${t === 'age' ? '升級時代' : t === 'nuke' ? '製造' : '研究'}</button></div>`) + '</div>';
   }
   /* ---- 肥羊：情報與配兵 ---- */
   const intel = id => V.v.intel[id], fatNow = id => { const i = intel(id); return i ? Math.max(0, Math.round(E.guess(i, now(), V.speed) / 5) * 5) : null; };
@@ -404,6 +404,7 @@
     if (t.liege) return h + `<div class="call"><span><b>已向你稱臣</b><br><small>「${Talk.OATH[t.lord - 1]}」</small></span></div>`;
     if (!t.camp) h += hpBar(t.hp) + `<p class="sub">再成功${hits(t.hp)}，就會被打飛。${t.lord ? `${t.flag ? '' : '打出最後一次的人才能拿到王旗。'}最後一次被打後，要隔${real(E.REVIVE.rest)}才開始修復，守軍則約${real(E.REVIVE.men)}補滿。` : ''}</p>`;
     if (t.rad > now()) h += `<div class="eff rad"><span>${ORE} 輻射還有 <b>${left(t.rad)}</b>，這段期間採集變慢，能搶的也只剩一半。</span></div>`;
+    if (me.age < E.YOUNG) return h + `<div class="eff">${E.AGES[1]}還不能出兵，也不會被打。升到${E.AGES[E.YOUNG]}就開放。</div><button class="go" data-do="open:center">去領主廳</button>`; if (t.green) return h + `<div class="eff">對方還在${E.AGES[1]}，不能攻打。</div>`;
     if (t.prot) return h + `<div class="eff">保護中，還剩 ${left(t.prot)}</div>`; h += nukeHTML(t); h += intelHTML(t.id);
     const kinds = ['raid', 'scout']; if (!kinds.includes(kind)) kind = kinds[0];
     h += `<div class="seg">${kinds.map(k => `<button class="${k === kind ? 'on' : ''}" data-do="kind:${k}">${E.KIND[k]}</button>`).join('')}</div>`;
@@ -580,13 +581,16 @@
     fresh: () => `<h2>確定要重新開始？</h2><div class="eff"><span><b>警告：刪除後無法復原。</b>${esc(V.v.name)}的城鎮、部隊、研究和 ${V.goal.flags} 面王旗都會消失，並從第 1 天重來。</span></div><button class="go alt" data-do="setup">取消，繼續玩</button><p style="margin:14px 0 0"><button class="go" data-do="wipe">刪除並重新開始</button></p>`,
     full: () => `<h2>全螢幕</h2><h3>iPhone</h3><p class="sub">iPhone 不開放網頁自己變成全螢幕。把遊戲加到主畫面，從圖示打開就沒有網址列。</p><ol class="steps"><li>用 Safari 打開這個遊戲的網址</li><li>按「分享」，選「加入主畫面」</li><li>「以網頁 App 打開」保持開啟，再按「加入」</li></ol><p class="sub">要離開時，像一般 App 一樣往上滑就好。圖示和 Safari 的進度分開存，建議一開始就從圖示玩。</p><h3>Android</h3><p class="sub">用 Chrome 打開網址，直接按這顆全螢幕按鈕就可以，再按一次離開。</p>`,
     title: () => `<h2>城鎮改名</h2><p class="sub">目前叫${esc(V.v.name)}。改名免費，帳號名稱不會變。</p><label class="f">新的城鎮名稱（最多 12 個字）<input id="nm2" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="nmE" role="alert"></p><button class="go" data-do="titled">確定改名</button><button class="go alt" data-do="setup">取消</button>`,
-    setup: () => `<h2>設定</h2>${[['how', '遊戲說明', '六個時代的故事，怎麼蓋城鎮和出兵'], ['win', '獲勝條件', '怎樣才算贏'], ['tips', '通關攻略', '怎麼玩比較容易過關']].map(([k, t, s]) => `<button class="row" data-do="help:${k}"><span><b>${t}</b><br><span class="st">${s}</span></span><span class="n st">查看</span></button>`).join('')}<button class="row" data-do="title"><span><b>城鎮名稱</b><br><span class="st">${esc(V.v.name)}</span></span><span class="n st">改名</span></button><div class="row"><span><b>音樂與音效</b></span><div class="seg" style="margin:0;width:130px"><button class="${Music.on ? 'on' : ''}" ${Music.on ? '' : 'data-do="music"'}>開</button><button class="${Music.on ? '' : 'on'}" ${Music.on ? 'data-do="music"' : ''}>關</button></div></div>${acct ? `<button class="row" data-do="acct"><span><b>雲端存檔</b><br><span class="st">${acct.name ? skyState() : '還沒登入，進度只在這台裝置'}</span></span><span class="n st">${acct.name ? esc(acct.name) : '登入'}</span></button>` : ''}<div class="row"><span><b>${online ? '帳號' : '重新開始'}</b><br><span class="st">${online ? '登出後可以換帳號' : '刪除目前的村莊，從第 1 天重來'}</span></span><button class="link" data-do="${online ? 'logout' : 'fresh'}">${online ? '登出' : '重新開始'}</button></div>`,
+    skip: () => `<h2>跳過新手教學？</h2><p class="sub">所有按鈕會打開，任務和獎勵都還在。教學跳過後不能再打開。</p><button class="go alt" data-do="setup">取消，繼續教學</button><button class="go" style="margin-top:10px" data-do="skipped">跳過教學</button>`,
+    /** 教學結束：說明打開了哪些功能，直接帶去搶第一次 */
+    grad: () => `<h2>歡迎來到${E.AGES[E.YOUNG]}</h2><p>你已經會蓋房子、派村民、做研究和升級時代了。從現在起所有按鈕都能用。</p><h3>新開放</h3><ul class="tip"><li><b>出兵</b>：到地圖搶附近的村莊和狼穴。</li><li><b>新建築</b>：${Object.keys(E.BUILD).filter(k => E.BUILD[k].age === E.YOUNG).map(bName).join('、')}。</li><li><b>保護半天</b>：這段時間沒有人能打你，但你先打別的村莊就會失去保護。</li></ul><button class="go" data-do="first">去搶第一隻肥羊</button><button class="go alt" data-do="close">先逛逛城鎮</button>`,
+    setup: () => `<h2>設定</h2>${coaching() ? '<button class="row" data-do="skip"><span><b>跳過新手教學</b><br><span class="st">已經會玩的人可以直接開始</span></span><span class="n st">跳過</span></button>' : ''}${[['how', '遊戲說明', '六個時代的故事，怎麼蓋城鎮和出兵'], ['win', '獲勝條件', '怎樣才算贏'], ['tips', '通關攻略', '怎麼玩比較容易過關']].map(([k, t, s]) => `<button class="row" data-do="help:${k}"><span><b>${t}</b><br><span class="st">${s}</span></span><span class="n st">查看</span></button>`).join('')}<button class="row" data-do="title"><span><b>城鎮名稱</b><br><span class="st">${esc(V.v.name)}</span></span><span class="n st">改名</span></button><div class="row"><span><b>音樂與音效</b></span><div class="seg" style="margin:0;width:130px"><button class="${Music.on ? 'on' : ''}" ${Music.on ? '' : 'data-do="music"'}>開</button><button class="${Music.on ? '' : 'on'}" ${Music.on ? 'data-do="music"' : ''}>關</button></div></div>${acct ? `<button class="row" data-do="acct"><span><b>雲端存檔</b><br><span class="st">${acct.name ? skyState() : '還沒登入，進度只在這台裝置'}</span></span><span class="n st">${acct.name ? esc(acct.name) : '登入'}</span></button>` : ''}<div class="row"><span><b>${online ? '帳號' : '重新開始'}</b><br><span class="st">${online ? '登出後可以換帳號' : '刪除目前的村莊，從第 1 天重來'}</span></span><button class="link" data-do="${online ? 'logout' : 'fresh'}">${online ? '登出' : '重新開始'}</button></div>`,
     /** 說明文字的數字都從規則讀，改數值時不會對不上 */
     help() {
       const T = E.THRONE, B = bName, list = a => `<ul class="tip">${a.map(x => `<li>${x}</li>`).join('')}</ul>`, [mid, late] = [E.openDay(1), E.openDay(0)];
       if (panel.k === 'win') return `<h2>獲勝條件</h2><p class="sub">搬進地圖正中央的王座之丘，守住一天半。</p><h3>步驟</h3>${list([`打飛九位領主，集滿 ${V.goal.of} 面王旗。要先打贏領主 1 到 6，才能打 7 到 9。`, `城鎮升到${E.AGES[4]}，並完成 ${T.known} 項研究。`, `第 ${mid} 天和第 ${late} 天都要靠搶奪名次晉級，才能留到最後。`, `第 ${late} 天正中央開放後，點右上角的「爭霸王旗」宣布獨立，會用掉一些資源。`, `全村花 ${real(T.trek)}搬過去。到了之後約每 ${real(T.gap)}來一波領主圍攻，共 ${T.waves} 波，其他玩家也照常來襲。`, `守滿一天半就獲勝，九位領主全部向你稱臣，不再攻打你。被攻破會退回原地，王旗保留，半天後可以再挑戰。`])}<button class="go alt" data-do="goalAll">看我的進度</button>`;
       if (panel.k === 'tips') return `<h2>通關攻略</h2><h3>前期：第 1 到 ${mid - 1} 天</h3>${list(['先做完新手任務，獎勵可以省下很多採集時間。', '村民不要停，也讓兩個研究位置一直有事做，另外再排兩項。', '先打附近防守弱的村莊和低級狼穴。出兵前先偵察，再用「依情報自動配兵」。', '從強度 1 的領主開始打。沒打完也沒關係，他們會跟著進中圈，只是更強一點。', `第 ${mid} 天只有搶奪前 ${E.PASS[1]} 名能留下來。常出兵搶資源，名次就會往上。`])}<h3>中期：第 ${mid} 到 ${late - 1} 天</h3>${list(['中圈的村莊比較肥，也比較強。照強度 4 到 9 的順序打領主。', `第 ${late} 天只有搶奪前 ${E.PASS[0]} 名能進正中央。領主會一起進去，沒打完的王旗之後還能打，但他們會更強。`, `每次掠奪成功會扣領主耐久 ${E.HIT.raid}，歸零的那一次才拿到王旗。耐久要隔${real(E.REVIVE.rest)}沒人打才開始修復，可以分幾次打，但守軍很快就會補滿。`, `資源放太多會引人來搶。離線前盡量花掉，並蓋${B('cellar')}藏資源。`, `主堡耐久掉了就修，並把 5 座${B('tower')}蓋滿。`])}<h3>決戰：第 ${late} 天以後</h3>${list([`宣布獨立前，把進攻的兵換成守軍。${myUnit('archer')}至少 50 名，再配 20 名以上的${myUnit('spear')}。`, '糧草要夠全軍吃一天半，並先完成防禦類研究。', '研究好戰術核彈，圍攻的大軍還在路上時就能先炸掉一大半。', '圍攻越後面越強，守王座時要常上線補兵。', '上線次數比單次玩多久更重要，一天上線 4 次以上會輕鬆很多。'])}`;
-      return `<h2>遊戲說明</h2>${eraHTML()}<h3>城鎮</h3>${list(['村民採木材、石料、羊毛和糧食，用來蓋建築、練兵和研究。閒置的村民會自己找附近的工作，剛出生的要先指派。', '莓果和農田產糧草，剪羊毛也會附帶一些。', '按「建造」選建築，再點空地。壓住建築久一點可以搬位置。', `研究可以同時做 ${E.LABS} 項，再排 ${E.PLAN} 項。研究夠多就能在${B('center')}升級時代。`])}<h3>出兵</h3>${list([`「${E.KIND.raid}」搶資源，也會扣對方的主堡耐久，「${E.KIND.scout}」看對方的守軍和資源。`, '在地圖點村莊或狼穴就能出兵，距離越遠走越久。', `打贏時搶到的${E.RES_NAME.grain}變成 ${E.SPOIL} 倍，打狼也算。`, `${E.RES_NAME.grain}不佔載重，露在外面的會全部搬走。載重只算木材、石料和羊毛。`, '每個村莊都可以寫信，對方會回信，內容也會影響他們怎麼對你。'])}<h3>同盟</h3>${list(['村莊會自己結盟、互相支援，也會背叛。附近的同盟會寫信邀請你，也可以自己寫信說想加入。', '盟友不會互相攻擊。有人打你時，他們可能派兵來幫忙守。攻擊盟友會被除名。', '別人記得你做過的事。說好不打就別打，常搶同一村，他們會記很久。', '全地圖的大事都在「訊息」的「世界」裡，排行也在那裡。'])}<h3>自保</h3>${list(['每個人的主堡都有耐久。每被掠奪成功一次扣 25，歸零就會飛到別的地方，並保護半天。領主也一樣，但飛走後沒有保護。', '花資源可以修主堡，也可以隨時付資源主動飛走。', '保護期間沒有人能打你，但你一攻擊別的村莊就會失去保護。', '離線時也會被打，記得留守軍。'])}<h3>兵種強弱</h3>${list(['核彈最強，再來依序是轟炸機、坦克、汽車、摩托車、騎馬、步兵。', '騎馬的一個打得贏步行的一個，但佔兩個人口。守村時，同樣人口的長矛兵和機槍兵擋得住馬。', '「防步」擋走路的兵，「防騎」或「防車」擋騎馬、車輛和飛機。', '轟炸機怕防空飛彈，停在機場時也怕步兵。坦克最怕轟炸機。'])}<h3>核彈</h3>${list([`現代時代蓋好${B('lab')}並完成 ${E.AGE[6].tech} 項研究，就能升級${E.AGES[6]}。`, `核彈要用鈾製造。鈾只有中圈的鈾礦營地才有，派兵打贏就能帶回來。`, `一次只能存 1 顆，製造約 ${Math.round(E.NUKE.time / V.speed / 3600)} 小時，飛行約${real(E.NUKE.flight)}。被瞄準的人會看到警報，命中前飛走就能避開。`, `命中會炸掉大部分守軍，主堡耐久減 ${E.NUKE.hit}，但至少剩 ${E.NUKE.floor}，不會因此飛走。之後約 ${real(E.NUKE.rad)}的輻射讓採集變慢。`, '發射後，附近的電腦村莊會聯手報復。領主有自己的防空網，王旗只能靠部隊打。', `${B('sam')}可以攔下核彈和轟炸機，${B('shelter')}能減少傷亡。電腦村莊也可能朝你發射。`])}<h3>地圖</h3>${list(['所有人從外圈開始。', `第 ${mid} 天中圈開放：外圈搶奪前 ${E.PASS[1]} 名晉級，其他村莊淘汰，外圈關閉。`, `第 ${late} 天正中央開放：中圈搶奪前 ${E.PASS[0]} 名晉級，其他村莊淘汰，中圈關閉。`, '領主一定會跟著進去。電腦村莊和領主每晉級一次就更強，但不會超過第 9 位領主。', '晉級時城鎮會搬到隨機的位置，在外的部隊會先回家。名次在「訊息」的「排行」裡看。', '王座之丘在正中央裡面，集滿九面王旗、宣布獨立的人才能進去。'])}`;
+      return `<h2>遊戲說明</h2>${eraHTML()}<h3>城鎮</h3>${list(['村民採木材、石料、羊毛和糧食，用來蓋建築、練兵和研究。閒置的村民會自己找附近的工作，剛出生的要先指派。', '莓果和農田產糧草，剪羊毛也會附帶一些。', '按「建造」選建築，再點空地。壓住建築久一點可以搬位置。', `研究可以同時做 ${E.LABS} 項，再排 ${E.PLAN} 項。研究夠多就能在${B('center')}升級時代。`])}<h3>出兵</h3>${list([`「${E.KIND.raid}」搶資源，也會扣對方的主堡耐久，「${E.KIND.scout}」看對方的守軍和資源。`, `升到${E.AGES[E.YOUNG]}才能出兵，在那之前也不會被打。`, '在地圖點村莊或狼穴就能出兵，距離越遠走越久。', `打贏時搶到的${E.RES_NAME.grain}變成 ${E.SPOIL} 倍，打狼也算。`, `${E.RES_NAME.grain}不佔載重，露在外面的會全部搬走。載重只算木材、石料和羊毛。`, '每個村莊都可以寫信，對方會回信，內容也會影響他們怎麼對你。'])}<h3>同盟</h3>${list(['村莊會自己結盟、互相支援，也會背叛。附近的同盟會寫信邀請你，也可以自己寫信說想加入。', '盟友不會互相攻擊。有人打你時，他們可能派兵來幫忙守。攻擊盟友會被除名。', '別人記得你做過的事。說好不打就別打，常搶同一村，他們會記很久。', '全地圖的大事都在「訊息」的「世界」裡，排行也在那裡。'])}<h3>自保</h3>${list(['每個人的主堡都有耐久。每被掠奪成功一次扣 25，歸零就會飛到別的地方，並保護半天。領主也一樣，但飛走後沒有保護。', '花資源可以修主堡，也可以隨時付資源主動飛走。', '保護期間沒有人能打你，但你一攻擊別的村莊就會失去保護。', '離線時也會被打，記得留守軍。'])}<h3>兵種強弱</h3>${list(['核彈最強，再來依序是轟炸機、坦克、汽車、摩托車、騎馬、步兵。', '騎馬的一個打得贏步行的一個，但佔兩個人口。守村時，同樣人口的長矛兵和機槍兵擋得住馬。', '「防步」擋走路的兵，「防騎」或「防車」擋騎馬、車輛和飛機。', '轟炸機怕防空飛彈，停在機場時也怕步兵。坦克最怕轟炸機。'])}<h3>核彈</h3>${list([`現代時代蓋好${B('lab')}並完成 ${E.AGE[6].tech} 項研究，就能升級${E.AGES[6]}。`, `核彈要用鈾製造。鈾只有中圈的鈾礦營地才有，派兵打贏就能帶回來。`, `一次只能存 1 顆，製造約 ${Math.round(E.NUKE.time / V.speed / 3600)} 小時，飛行約${real(E.NUKE.flight)}。被瞄準的人會看到警報，命中前飛走就能避開。`, `命中會炸掉大部分守軍，主堡耐久減 ${E.NUKE.hit}，但至少剩 ${E.NUKE.floor}，不會因此飛走。之後約 ${real(E.NUKE.rad)}的輻射讓採集變慢。`, '發射後，附近的電腦村莊會聯手報復。領主有自己的防空網，王旗只能靠部隊打。', `${B('sam')}可以攔下核彈和轟炸機，${B('shelter')}能減少傷亡。電腦村莊也可能朝你發射。`])}<h3>地圖</h3>${list(['所有人從外圈開始。', `第 ${mid} 天中圈開放：外圈搶奪前 ${E.PASS[1]} 名晉級，其他村莊淘汰，外圈關閉。`, `第 ${late} 天正中央開放：中圈搶奪前 ${E.PASS[0]} 名晉級，其他村莊淘汰，中圈關閉。`, '領主一定會跟著進去。電腦村莊和領主每晉級一次就更強，但不會超過第 9 位領主。', '晉級時城鎮會搬到隨機的位置，在外的部隊會先回家。名次在「訊息」的「排行」裡看。', '王座之丘在正中央裡面，集滿九面王旗、宣布獨立的人才能進去。'])}`;
     },
   };
   const paint = (c, s, z = 1) => { c.width = c.height = s * 3; const q = c.getContext('2d'); q.scale(3 * z, 3 * z); return q; };
@@ -657,7 +661,7 @@
     if (place && place.move) h = `<div><b>搬移${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span></div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok ? '' : 'disabled'}>${place.ok ? '放這裡' : '放不下'}</button>`;
     else if (place) { const d = E.BUILD[place.k], w = lacks(d.cost); h = `<div><b>${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span>${costHTML(d.cost)}</div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok && !w ? '' : 'disabled'}>${!place.ok ? '不能蓋這' : w ? '資源不足' : '開工'}</button>`; }
     else if (picks.length) h = `<div><b>已選 ${picks.length} 名村民</b><br><span class="st">點樹、礦、羊群、農田或工地下令</span></div><button class="no" data-do="same">同工作</button><button class="no" data-do="stop">完成</button>`;
-    $('jobs').hidden = !!place; b.hidden = !h; if (bar.h !== h) change(b, bar.h = h); q.hidden = !!h || !V.quest || narrow && !!panel;
+    $('jobs').hidden = !!place; b.hidden = !h; if (bar.h !== h) change(b, bar.h = h); q.hidden = !!h || !V.quest || !!V.quest.guide || narrow && !!panel;
   }
   /** 升級時代的進度條：墊在最上方的時代名稱後面，只在升級期間出現；點下去可看剩餘時間 */
   function rise(up) {
@@ -683,7 +687,7 @@
     $('row').classList.toggle('k', V.cap >= 1000); put('pop', `<b>${V.pop}<s>/${V.popCap}</s></b><small>人口</small>`); $('pop').classList.toggle('full', V.pop >= V.popCap); rise(up);
     const q = V.goal; put('flag', q.won ? '稱霸天下' : q.hold ? `王座 ${left(q.hold.end)}` : q.trek ? `遷村 ${left(q.trek.end)}` : crownReady() ? '爭霸王旗' : `王旗 ${q.flags}/${q.of}`); $('flag').classList.toggle('full', crownReady()); put('jobs', (newer && !must ? '<div class="line"><button class="warn" data-do="renew">有新版，點我更新</button></div>' : '') + (V.hp < E.KEEP ? `<div class="line"><button class="burn" data-do="open:center">主堡耐久 ${V.hp}，去修復</button></div>` : '') + (acct && (fork || !acct.name) ? `<div class="line"><button class="warn" data-do="${fork ? 'forked' : 'acct'}">${fork ? '選擇進度' : '進度未保存'}</button></div>` : '') + (V.v.rad > now() ? `<div class="line"><button data-do="rad">輻射 ${left(V.v.rad)}</button></div>` : '') + cues() + (V.crew.idle ? `<div class="line"><button class="warn" data-do="idle">待指派 ${V.crew.idle}</button></div>` : '') + (scene === 'map' ? trips() : (lazy ? `<div class="line"><button class="warn" data-do="tech">${work.length ? '研究還可加一項' : '研究閒置'}</button></div>` : '') + work.map(({ b, q }) => `<button data-do="see:${b.i}">${jobName(q)} ${left(doneAt(b, q))}</button>`).join('') + (E.waiting(V.v).length ? `<button data-do="tech">下一個 ${E.TECH[V.v.tq[0]].name}${V.v.tq.length > 1 ? `，共 ${V.v.tq.length} 項` : ''}</button>` : '')) + (V.prot ? `<button data-do="prot">保護中 ${left(V.prot)}</button>` : ''));
     if (V.quest) { put('quest', `<b>${V.quest.done ? '領獎' : `新手任務 ${V.quest.n}/${V.quest.of}`}</b>${V.quest.text}`); $('quest').classList.toggle('done', V.quest.done); }
-    if (place && place.move && !V.v.b.some(b => b.i === place.move)) place = null; if (place) checkPlace(); nav(); drawPanel(); ticker();
+    if (place && place.move && !V.v.b.some(b => b.i === place.move)) place = null; if (place) checkPlace(); nav(); drawPanel(); coach(); ticker();
   }
 
   /* ---- 放置建築 ---- */
@@ -712,7 +716,7 @@
     async throne() { if (await send({ type: 'throne' })) show({ t: 'goal' }); }, free: () => show({ t: 'free' }), goalAll: () => show({ t: 'goal' }),
     close: () => show(null), prot: () => toast('保護期間沒有人能攻擊你，但你攻擊別的村莊就會失去保護。之後離線時也可能被打，記得留守軍'), center, music() { Music.toggle(); drawPanel(true); }, setup: () => show(panel && panel.t === 'setup' ? null : { t: 'setup' }), help: k => show({ t: 'help', k }), full, era(n) { panel.era = +n; drawPanel(true); },
     crew: () => show(panel && panel.t === 'crew' ? null : { t: 'crew' }), shop: () => show({ t: 'build' }), build: startPlace, stop() { place = null; picks = []; bar(); },
-    async put() { const p = place; if (!p || !p.ok) return; if (p.move) { if (await send({ type: 'move', b: p.move, x: p.x, y: p.y })) DO.stop(); return; } const a = { type: 'place', k: p.k, x: p.x, y: p.y }; if (!await send(a)) return; if (!place) return; if (p.k === 'farm' || p.k === 'house') { const s = !E.atMax(V.v, p.k) && E.findSpot(V.v, p.k, p.x + 1, p.y + 1); if (s) { place = { ...p, ...s }; checkPlace(); bar(); } else DO.stop(); } else DO.stop(); },
+    async put() { const p = place; if (!p || !p.ok) return; if (p.move) { if (await send({ type: 'move', b: p.move, x: p.x, y: p.y })) DO.stop(); return; } const a = { type: 'place', k: p.k, x: p.x, y: p.y }; if (!await send(a)) return; if (!place) return; if (!coaching() && (p.k === 'farm' || p.k === 'house')) { const s = !E.atMax(V.v, p.k) && E.findSpot(V.v, p.k, p.x + 1, p.y + 1); if (s) { place = { ...p, ...s }; checkPlace(); bar(); } else DO.stop(); } else DO.stop(); },
     async job(i, n) { if (await send({ type: 'job', to: i, n: +n })) drawPanel(); }, shift: (r, d) => send({ type: 'shift', r, d: +d }), rally: r => send({ type: 'rally', r }), raze: async b => { if (await send({ type: 'raze', b })) show(null); }, unmake: (b, n, t) => send({ type: 'unmake', b, line: +n, t }), unplan: t => send({ type: 'unplan', t }),
     async make(b, t) { const i = $('mk-' + t); document.activeElement?.blur(); await send({ type: 'make', b, t, n: i ? Math.floor(+i.value) : 1 }); },
     rad() { toast('輻射期間採集變慢，散去後就會恢復'); },
@@ -742,10 +746,12 @@
       if (warded(t) && !t.kin && panel.warn !== target && E.count(picked())) { panel.warn = target; drawPanel(); $('body').querySelector('.two')?.scrollIntoView({ block: 'nearest' }); return; } // 保護期內先提醒，再按一次才出發
       if (await send({ type: 'send', to: target, kind, units: picked(), sure: panel && panel.sure === target ? 1 : 0 })) show(null);
     },
+    async rush() { await send({ type: 'rush' }); }, skip: () => show({ t: 'skip' }), async skipped() { if (await send({ type: 'skip' })) show(null); }, first() { const g = V.quest && V.quest.go; show(null); if (g === 'make:sword') DO.open('barracks'); else DO.sheep(); },
+    sheep() { const o = V.map.filter(q => q.npc && !q.shut && q.pop < 30 && !q.prot).sort((a, b) => E.dist(a, V.v) - E.dist(b, V.v))[0]; return o ? DO.goto(o.id) : DO.tab('map'); },
     quest() {
-      if (!V.quest) return; if (V.quest.done) return send({ type: 'quest' }); const g = V.quest.go;
+      if (!V.quest) return; if (V.quest.done) return send({ type: 'quest' }); const [how, k] = V.quest.go.split(':'), g = { node: 'tree', place: k, make: k === 'sword' ? 'barracks' : 'center' }[how] || how;
       if (g === 'cars') return DO.tab('cars'); if (g === 'tree') { const c = E.N / 2, n = V.v.n.filter(o => o.k === 'tree').sort((a, b) => Math.hypot(a.x - c, a.y - c) - Math.hypot(b.x - c, b.y - c))[0]; return n && DO.see(n.i); }
-      if (g === 'map') { const o = V.map.filter(q => q.npc && !q.shut && q.pop < 30 && !q.prot).sort((a, b) => E.dist(a, V.v) - E.dist(b, V.v))[0]; return o ? DO.goto(o.id) : DO.tab('map'); }
+      if (g === 'map') return DO.sheep();
       if (g === 'house') return startPlace(g); DO.open(g);
     },
     tab(t) { if (t === 'war') t = war; if (t === 'cars') { scene = 'map'; show({ t }); refresh(); } else if (t === 'town' || t === 'map') { const again = scene === t && !panel; scene = t; show(null); if (again) center(); refresh(); } else { show(panel && panel.t === t && !panel.tab ? null : { t }); } },
@@ -765,9 +771,65 @@
     fresh() { if (V) show({ t: 'fresh' }); else { saved = null; startForm(); } },
     wipe() { $('out').hidden = true; W = null; V = null; saved = null; panel = null; place = null; picks = []; actors.clear(); troops.clear(); mustered = null; $('sheet').hidden = true; document.body.classList.remove('open'); $('hud').hidden = true; $('start').hidden = false; startForm(); }, logout() { store.set('cheyang-token', ''); location.reload(); },
   };
-  document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; const [f, ...a] = b.dataset.do.split(':'); clearTimeout(press); press = 0; const old = b.closest('#body') ? leave() : null; DO[f](...a); if (f !== 'back') trail(old); if (stale) release(); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; const [f, ...a] = b.dataset.do.split(':'); clearTimeout(press); press = 0; const old = b.closest('#body') ? leave() : null; DO[f](...a); if (f !== 'back') trail(old); if (coaching()) coach(); if (stale) release(); });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nm2' && !e.isComposing) { e.preventDefault(); DO.titled(); return; } if (e.key === 'Enter' && e.target.id === 'letter' && !e.isComposing) { e.preventDefault(); DO.mail(); } });
   document.addEventListener('input', e => { if (e.target.id.startsWith('sd-')) estimate(); });
+
+  /* ================= 新手教學 =================
+     拓荒時代一步一步帶玩：每一步只有一個發亮的地方能按，其餘按鈕都鎖住。步驟與完成條件在 engine.js 的 QUESTS，這裡只負責指路。
+     指引每次都從目前畫面重新推算，所以關掉面板、重新整理或離線回來都能接著做 */
+  const coaching = () => !!(V && V.quest && V.quest.guide && !V.out && !fork), FREE = ['setup', 'help', 'acct', 'fork', 'title', 'fresh', 'full', 'dev', 'skip', 'grad'];
+  let aim = null, step = 0, claiming = false, nudged = 0;
+  const near = k => { const c = E.N / 2, d = n => Math.hypot(n.x - c, n.y - c); return V.v.n.filter(n => n.k === k && n.a > 5 && E.busy(V.v, n) < E.NODE[k].w).sort((a, b) => d(a) - d(b))[0]; };
+  /** 蓋到一半的建築還要多久，給等待時的倒數 */
+  const site = k => { const b = V.v.b.find(o => o.k === k && o.w); if (!b) return null; const n = E.busy(V.v, b); return { b, end: n ? V.v.at + b.w / (E.buildRate(V.v, n) * V.speed) * 1000 : 0 }; };
+  /** 現在該按哪裡：css 是畫面上的按鈕，at 是城鎮裡的東西，end 是要等到什麼時候 */
+  function guideTo() {
+    const v = V.v, [how, k] = V.quest.go.split(':'), on = i => panel && panel.i === i, tap = b => ({ at: b }), build = s => s.end ? { end: s.end } : { ...(on(s.b.i) ? { css: `[data-do="job:${s.b.i}:1"]` } : tap(s.b)), hire: 1 }; // 工地沒人就先派人去蓋
+    if (how === 'node') { const now = panel && find(panel.i), n = now && now.k === k && E.busy(v, now) < E.NODE[k].w ? now : near(k); return !n ? {} : on(n.i) ? { css: `[data-do="job:${n.i}:1"]` } : tap(n); }
+    if (how === 'place') {
+      const s = V.quest.wait && site(k); if (s) return build(s);
+      return place && place.k === k ? { css: '#bar .go' } : panel && panel.t === 'build' ? { css: `[data-do="build:${k}"]` } : { css: '#make' };
+    }
+    if (how === 'tech') {
+      const at = E.TECH[k].at, b = v.b.find(o => o.k === at && !o.w), s = !b && site(at); if (!b) return s ? build(s) : { css: '#make' };
+      return panel && panel.t === 'tech' && panel.tab === at ? panel.sel === k ? V.quest.rush ? { css: '[data-do="rush"]' } : { css: `[data-do="make:${b.i}:${k}"]` } : { css: `.nd[data-do="tech:${k}"]` } : on(b.i) ? { css: `[data-do="branch:${at}"]` } : tap(b);
+    }
+    if (how === 'make') { const b = k === 'sword' ? v.b.find(o => o.k === 'barracks' && !o.w) : v.b[0]; if (!b) return {}; const q = E.lane(b, 1).filter(q => q.t === k); return k === 'sword' && !wish(k) && q.length ? { end: doneAt(b, q[q.length - 1]) } : on(b.i) ? { css: `[data-do="make:${b.i}:${k}"]` } : tap(b); }
+    const up = v.b[0].q.find(q => q.t === 'age'), run = E.running(v); return { end: k === 'age' ? up && doneAt(v.b[0], up) : run.length ? Math.max(...run.map(r => doneAt(r.b, r.q))) : 0 };
+  }
+  /** 教學中培育與訓練的數量先填好 */
+  function wish(t) { if (!coaching()) return 1; const q = V.v.b.reduce((n, b) => n + (b.q || []).filter(o => o.t === t).length, 0); return t === 'villager' ? Math.max(1, 8 - V.v.p.length - q) : t === 'sword' ? Math.max(0, 5 - V.stat.trained - q) : 1; }
+  /** 這個面板是不是目前這一步要用的；不是就先收起來 */
+  function fits() { if (!panel) return true; const [how, k] = V.quest.go.split(':'), t = panel.i && find(panel.i); if (FREE.includes(panel.t)) return true; if (how === 'node') return !!t && t.k === k; if (how === 'place') return panel.t === 'build' || !!t && t.k === k; if (how === 'tech') return panel.t === 'tech' && panel.tab === E.TECH[k].at || !!t && t.k === E.TECH[k].at; return how === 'make' && !!t && t.k === (k === 'sword' ? 'barracks' : 'center'); }
+  function coach() {
+    const on = coaching(), was = $('hud').classList.contains('guide'); $('hud').classList.toggle('guide', on); $('tutor').hidden = $('ring').hidden = !on;
+    if (!on) { aim = null; if (was && !V.out && !fork && V.v.age >= E.YOUNG) { step = 0; place = null; setTimeout(() => show({ t: 'grad' }), 0); } return; }
+    const q = V.quest; if (q.done) { if (!claiming) { claiming = true; Promise.resolve().then(() => send({ type: 'quest' })).finally(() => { claiming = false; }); } return; }
+    if (scene !== 'town') { scene = 'town'; panel = null; } picks = [];
+    if (step !== q.n) { step = q.n; if (place && q.go !== 'place:' + place.k) place = null; if (!fits()) panel = null; drawPanel(true); aim = null; }
+    const a = guideTo(), key = (a.css || '') + (a.at ? a.at.i : ''), old = aim ? aim.key : null; aim = { ...a, key };
+    if (key !== old) { if (a.at) focusOn(a.at); if (a.css) document.querySelector(a.css)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    const e = a.css && document.querySelector(a.css), short = e && e.disabled;
+    put('tutor', `<canvas data-vill="1"></canvas><div><small>新手教學 ${q.n}/${q.of}</small><b>${q.text}</b><p>${short ? '資源還差一點，等村民採回來就能按。' : a.hire ? '工地還沒有人，先派一名村民去蓋。' : q.tip}</p>${a.end ? `<p class="t">還要 ${left(a.end)}</p>` : ''}</div><i style="width:${(q.n - 1) / q.of * 100}%"></i>`);
+    const c = $('tutor').querySelector('canvas'); if (!c.dataset.ok) { c.dataset.ok = 1; A.icon(c, 'icon_villager1', 56); }
+  }
+  /** 每一格畫面都把光圈對準目標 */
+  function halo() {
+    if (!aim || $('hud').hidden) return; const r = $('ring'), free = panel && FREE.includes(panel.t); let b = null;
+    if (!free && aim.css) { const e = document.querySelector(aim.css); if (e && e.offsetParent) { const q = e.getBoundingClientRect(); b = [q.left - 5, q.top - 5, q.width + 10, q.height + 10]; } }
+    else if (!free && aim.at) { const o = find(aim.at.i); if (o) { const m = E.mid(o), p = tp(m.x, m.y), z = cam.town.z, s = o.k in E.NODE ? 1.6 : E.BUILD[o.k].s, w = Math.max(56, s * 27 * z), x = (p[0] - cam.town.x) * z + cv.w / 2, y = (p[1] - (o.k in E.NODE ? 8 : TALL[E.BUILD[o.k].s] * .4) - cam.town.y) * z + cv.h / 2; b = [x - w / 2, y - w / 2, w, w]; } }
+    r.hidden = !b; if (b) { r.style.cssText = `left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px`; r.classList.toggle('round', !!aim.at); aim.box = b; }
+  }
+  /** 按了別的地方：提醒看發亮處 */
+  function nope() { if (Date.now() - nudged < 400) return; nudged = Date.now(); for (const e of [$('tutor'), $('ring')]) { e.classList.remove('hey'); void e.offsetWidth; e.classList.add('hey'); } }
+  function allowed(e) {
+    const b = e.target.closest('[data-do]'); if (!coaching() || !b || !e.target.closest('#hud')) return true; const f = b.dataset.do.split(':')[0];
+    return panel && FREE.includes(panel.t) || ['setup', 'close', 'back', 'full', 'stop', 'dev', 'renew', 'acct', 'forked'].includes(f) || !!(aim && aim.css && b.matches(aim.css));
+  }
+  document.addEventListener('click', e => { if (allowed(e)) return; e.stopPropagation(); e.preventDefault(); nope(); }, true);
+  /** 教學中點城鎮：只有發亮的東西有反應 */
+  function coachTap(x, y) { if (panel && FREE.includes(panel.t)) return show(null); const b = aim && aim.at && aim.box; if (b && x > b[0] - 12 && y > b[1] - 12 && x < b[0] + b[2] + 12 && y < b[1] + b[3] + 12) { show({ i: aim.at.i }); return coach(); } if (!place) nope(); }
 
   /* ================= 鏡頭與觸控 ================= */
   const cv = $('view'), g = cv.getContext('2d', { alpha: false }); let ratio = 1;
@@ -800,7 +862,7 @@
   /** 抓住虛影：記下手指與建築中心的距離，拖的時候不會跳 */
   const grab = (x, y) => { const [a, b] = untp(...world(x, y)), h = E.BUILD[place.k].s / 2; return [a - place.x - h, b - place.y - h]; };
   /** 壓住建築夠久就拿起來，同一根手指可以接著拖 */
-  function lift(x, y) { const t = V && scene === 'town' && !place && hit(...world(x, y)); if (!t || !E.BUILD[t.k] || t.k === 'center') return; startMove(t.i); lifted = true; hold = grab(x, y); }
+  function lift(x, y) { const t = V && !coaching() && scene === 'town' && !place && hit(...world(x, y)); if (!t || !E.BUILD[t.k] || t.k === 'center') return; startMove(t.i); lifted = true; hold = grab(x, y); }
   cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('pointerdown', e => { document.activeElement?.blur(); cv.setPointerCapture(e.pointerId); if (e.isPrimary) ptr.clear(); /* 上一根手指的結束可能沒收到，留著會被當成雙指縮放 */ ptr.set(e.pointerId, [e.clientX, e.clientY]); clearTimeout(longT); if (ptr.size === 1) { const x = e.clientX, y = e.clientY; moved = 0; lifted = false; from = [x, y]; hold = place && onGhost(x, y) ? grab(x, y) : null; longT = setTimeout(() => lift(x, y), LONG); } pinch = 0; });
   cv.addEventListener('pointermove', e => {
@@ -819,6 +881,7 @@
     return c.length ? c.sort((a, b) => b[0] - a[0])[0][1] : null;
   }
   async function tap(sx, sy) {
+    if (coaching() && !place) return coachTap(sx, sy);
     const [x, y] = world(sx, sy);
     if (scene === 'map') { const ring = E.ringOf(V, { x: Math.round(x / 128 + y / 64), y: Math.round(y / 64 - x / 128) }); if (ring > V.stage) { show(null); return toast(`${ring === 2 ? '外圈' : '中圈'}已經關閉`); } if (ring < V.stage) { show(null); return toast(ring ? `中圈還要 ${countdown(opensAt(ring))} 開放，搶奪前 ${E.PASS[1]} 名才能進去` : `正中央還要 ${countdown(opensAt(0))} 開放，中圈前 ${E.PASS[0]} 名才能進去`); } const h = V.map.filter(o => !o.shut).map(o => { const p = A.P(o.x, o.y); return [Math.hypot((x - p[0]) / 1.5, y - p[1] + 8), o]; }).sort((a, b) => a[0] - b[0])[0]; const hub = V.goal.hub, c = A.P(hub.x, hub.y); if (Math.hypot((x - c[0]) / 1.5, y - c[1] + 8) < 40 && !(h && h[0] < 40)) return show({ t: 'goal' }); if (h && h[0] < 40) { target = h[1].id; show({ t: 'target' }); } else show(null); return; }
     if (place) return movePlace(...untp(x, y));
@@ -1148,7 +1211,7 @@
     if (!V) { const wide = cv.w >= 900; Object.assign(cam.town, wide ? { x: -110, y: CY + 9, z: cv.h / 480 } : { x: 0, y: CY + 114, z: cv.w / 370 }); scene = 'town'; }
     /* 面板是不透明的，被它蓋住的部分不畫；看得到的畫面完全一樣 */
     if (t - sheetAt > 200) { sheetAt = t; const e = $('sheet'), b = e.hidden ? null : e.getBoundingClientRect(); view = b && b.left <= 0 && b.right >= cv.w ? Math.min(cv.h, b.top + 16) : cv.h; }
-    Music.scene(V ? scene : 'town'); din(t); g.save(); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.beginPath(); g.rect(0, 0, cv.w, Math.ceil(view)); g.clip(); sea(t); scene === 'map' && V ? drawMap(t) : drawTown(t); g.restore();
+    Music.scene(V ? scene : 'town'); din(t); g.save(); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.beginPath(); g.rect(0, 0, cv.w, Math.ceil(view)); g.clip(); sea(t); scene === 'map' && V ? drawMap(t) : drawTown(t); g.restore(); halo();
   }
   let slow = 0; // 8 秒沒有進展就說明是網路慢，不是當機
   /** 開場先抓存檔所在時代的圖，新玩家就是第一個時代 */

@@ -252,17 +252,46 @@
   const QUICK = 8, EARLY = 2, quickOf = t => QUICK * (TECH[t].age < 3 ? EARLY : 1), studyTime = (v, t) => TECH[t].time / quickOf(t) / (1 + fx(v, 'study')); // 前兩個時代開放的研究再快 EARLY 倍
 
   const own = (v, k) => v.b.filter(b => b.k === k && !b.w).length;
-  // 新手任務：做完就不再出現，之後只有升級時代會發獎勵（AGE 的 gift）
+  /* 新手任務：做完就不再出現，之後只有升級時代會發獎勵（AGE 的 gift）。
+     有 gift 的才算任務；沒有 gift 的是帶玩步驟，只有新開局的玩家在拓荒時代會看到（p.guide），一步一步帶到村鎮時代。
+     age 是要到哪個時代才出現；go 是介面要指給玩家看的地方，tip 是教學時的說明 */
+  const YOUNG = 2, begun = (v, k, n = 1) => v.b.filter(b => b.k === k).length >= n, asked = (v, t) => tech(v, t) || inQueue(v, t) || waiting(v).includes(t), born = v => v.p.length + v.b.reduce((n, b) => n + (b.q || []).filter(q => q.t === 'villager').length, 0);
   const QUESTS = [
-    { text: '點樹木，派 2 名村民伐木', go: 'tree', ok: v => crew(v).wood >= 2, gift: [36, 0, 0, 30] },
-    { text: '在空地蓋一座農舍', go: 'house', ok: v => own(v, 'house') >= 1, gift: [30, 0, 0, 60] },
-    { text: '在領主廳培育到 8 名村民', go: 'center', ok: v => v.p.length >= 8, gift: [90, 0, 36, 36] },
-    { text: '蓋兵營', go: 'barracks', ok: v => own(v, 'barracks') >= 1, gift: [48, 0, 72, 132] },
-    { text: '訓練 5 名民兵劍士', go: 'barracks', ok: (v, p) => p.stat.trained >= 5, gift: [60, 30, 30, 60] },
-    { text: '到地圖搶一次附近的肥羊', go: 'map', ok: (v, p) => p.stat.raids >= 1, gift: [60, 60, 60, 60] },
-    { text: '再搶 2 次，近的搶光就打遠的', go: 'cars', ok: (v, p) => p.stat.raids >= 3, gift: [90, 60, 90, 90] },
-    { text: '累計搶到 300 資源', go: 'cars', ok: (v, p) => p.stat.loot >= 300, gift: [120, 60, 120, 180] },
+    { text: '點樹木，派 2 名村民伐木', go: 'node:tree', tip: '木材用來蓋房子。點發亮的樹，再按「派 1 人」，派兩次。', ok: v => crew(v).wood >= 2, gift: [36, 0, 0, 30] },
+    { text: '在空地蓋一座農舍', go: 'place:house', tip: '一座農舍多 5 個人口。位置已經幫你選好，按「開工」就行。', wait: 'house', ok: v => own(v, 'house') >= 1, gift: [30, 0, 0, 60] },
+    { text: '在領主廳培育到 8 名村民', go: 'make:villager', tip: '人越多，資源來得越快。培育村民要花糧草。', ok: v => born(v) >= 8, gift: [90, 0, 36, 36] },
+    { text: '研究藤編背簍', go: 'tech:pack1', tip: '研究要花時間，早點開始比較快。做完 5 項研究才能升級時代。', ok: v => asked(v, 'pack1') },
+    { text: '幫兵營動工', go: 'place:barracks', tip: '兵營是升級時代的必要建築，也能訓練士兵。', ok: v => begun(v, 'barracks') },
+    { text: '派 2 名村民剪羊毛', go: 'node:flock', tip: '研究和升級時代都要羊毛。點羊群，派兩個人過去。', ok: v => crew(v).wool >= 2 },
+    { text: '在樹林旁蓋伐木場', go: 'place:lumber', tip: '村民就近交木材，少走路就採得快。', ok: v => begun(v, 'lumber') },
+    { text: '在莓果旁蓋磨坊', go: 'place:mill', tip: '磨坊是糧草的交付點，蓋在莓果叢旁最省路。', ok: v => begun(v, 'mill') },
+    { text: '蓋兵營', go: 'place:barracks', tip: '村民正在蓋兵營，完工就能用。', wait: 'barracks', ok: v => own(v, 'barracks') >= 1, gift: [48, 0, 72, 132] },
+    { text: '在兵營研究操典', go: 'tech:drill1', tip: '每座建築都有自己的研究。', ok: v => asked(v, 'drill1') },
+    { text: '再研究麻布背袋', go: 'tech:sack', tip: '同時能做 2 項研究，再多的會自動排隊。', ok: v => asked(v, 'sack') },
+    { text: '領新手獎勵，直接完成研究', go: 'tech:sack', rush: 1, tip: '研究平常要等時間到。這次送你直接完成，不用等。', ok: v => tech(v, 'sack') },
+    { text: '在伐木場研究雙刃斧', go: 'tech:axe1', tip: '伐木會變快。資源先付，前面的做完就自動開始。', wait: 'lumber', ok: v => asked(v, 'axe1') },
+    { text: '在磨坊研究馬軛犁', go: 'tech:plow1', tip: '這是第 5 項，夠升級時代了。', wait: 'mill', ok: v => asked(v, 'plow1') },
+    { text: '等研究時蓋一塊農田', go: 'place:farm', tip: '莓果會採完，農田的糧草永遠採不完。', ok: v => begun(v, 'farm') },
+    { text: '派 2 名村民採石', go: 'node:rock', tip: '下個時代的鐵匠鋪和箭塔都要用石料。', ok: v => crew(v).stone >= 2 },
+    { text: '再派 2 名村民伐木', go: 'node:tree', tip: '剛才伐木的人去幫忙蓋房子了。每種資源都要留人採。', ok: v => crew(v).wood >= 2 },
+    { text: '等 5 項研究完成', go: 'wait:tech', tip: '等一下就好，村民會自己工作。', ok: v => known(v) >= AGE[2].tech },
+    { text: '升級到村鎮時代', go: 'make:age', tip: '兵營和 5 項研究都有了，到領主廳升級。', ok: v => v.age > 1 || inQueue(v, 'age') },
+    { text: '升級時再蓋一座農舍', go: 'place:house', tip: '士兵也佔人口，先把位子準備好。', wait: 'house', ok: v => own(v, 'house') >= 2 },
+    { text: '訓練 5 名民兵劍士', go: 'make:sword', tip: '進入村鎮時代就開放打架，先把兵練好。', ok: (v, p) => p.stat.trained >= 5, gift: [60, 30, 30, 60] },
+    { text: '等城鎮升級完成', go: 'wait:age', tip: '升級完成後，所有功能都會打開。', ok: v => v.age > 1 },
+    { text: '到地圖搶一次附近的肥羊', go: 'map', age: YOUNG, ok: (v, p) => p.stat.raids >= 1, gift: [60, 60, 60, 60] },
+    { text: '再搶 2 次，近的搶光就打遠的', go: 'cars', age: YOUNG, ok: (v, p) => p.stat.raids >= 3, gift: [90, 60, 90, 90] },
+    { text: '累計搶到 300 資源', go: 'cars', age: YOUNG, ok: (v, p) => p.stat.loot >= 300, gift: [120, 60, 120, 180] },
   ];
+  const PAID = QUESTS.filter(q => q.gift), LESSON = QUESTS.filter(q => !q.age);
+  /** 現在這一項任務。帶玩步驟只給教學中的玩家，升到村鎮時代教學就結束 */
+  function task(v, p) { if (p.guide && v.age >= YOUNG) p.guide = 0; while (QUESTS[p.quest] && !p.guide && !QUESTS[p.quest].gift) p.quest++; return QUESTS[p.quest]; }
+  function questOf(v, p) {
+    const q = task(v, p); if (!q) return null; if (q.age > v.age) return { n: PAID.indexOf(q) + 1, of: PAID.length, text: `升級到${AGES[q.age]}，就能出兵搶肥羊`, go: 'make:age', done: false };
+    const l = p.guide ? LESSON : PAID; return { n: l.indexOf(q) + 1, of: l.length, text: q.text, go: q.go, gift: q.gift, done: !!q.ok(v, p), ...(p.guide ? { guide: 1, tip: q.tip, wait: q.wait, rush: q.rush } : {}) };
+  }
+  /** 拓荒時代的真人玩家不能打架，也不會被打；升到村鎮時代才開始算保護時間。w.young 可改成別的時代，測試戰鬥規則時設 1 */
+  const green = (w, p) => !p.npc && w.v[p.v].age < (w.young || YOUNG), safe = (w, p, t) => p.prot > t || green(w, p);
   /* 霸業：打敗九位領主取得王旗，遷村到地圖正中央的王座之丘，守滿三天獲勝 */
   const LORDS = [['鐵棘堡男爵', 19], ['灰狼堡男爵', 25], ['斷河堡子爵', 33], ['紅崖堡子爵', 39], ['鴉巢堡伯爵', 46], ['寒鐵堡侯爵', 54], ['獅門堡公爵', 57], ['黑冠堡攝政', 61], ['暮星堡大公', 65]];
   const THRONE = { cost: [300, 300, 200, 400], trek: 2, hold: 72, gap: 3, waves: 23, retry: 24, known: 40 };
@@ -514,7 +543,7 @@
   }
   function made(w, v, b, q) {
     if (q.t === 'villager') { const t = v.rally ? findWork(v, v.rally, b) : null; v.p.push({ i: v.id2++, j: t ? t.i : '', was: '', res: v.rally || '', ...(v.rally ? {} : { n: 1 }) }); }
-    else if (q.t === 'age') { v.age++; ageGift(w, v); first(w, v); }
+    else if (q.t === 'age') { v.age++; ageGift(w, v); first(w, v); if (v.age === YOUNG && w.prot) { const p = w.p[v.owner]; p.prot = Math.max(p.prot, q.s + q.ms + w.prot); } }
     else if (q.t === 'nuke') { v.nuke = 1; report(w, v.owner, note(v, '核彈製造完成，可以發射了。在地圖上點選目標村莊。')); }
     else if (has(UNIT, q.t)) { v.u[q.t] = (v.u[q.t] || 0) + 1; w.p[v.owner].stat.trained++; }
     else { v.tech[q.t] = 1; dirty(v); follow(w, v); }
@@ -737,7 +766,7 @@
   }
   function rename(w) { for (const v of Object.values(w.v)) if (v.tech && !v.tech.dog4 && (v.tech.dog5 || (v.tq || []).includes('dog5') || (v.b || []).some(b => (b.q || []).some(q => q.t === 'dog5')))) v.tech.dog4 = 1; // 獵犬多了一階，先前跳過的補上
     for (const m of w.m) if (m.kind === 'assault' && !m.wave) m.kind = 'raid'; // 強攻已取消，舊存檔還在路上的改成掠奪
-    shrink(w); epic(w); swift(w); brisk(w); hasten(w); hurry(w); uplift(w); crowd(w); widen(w); if (w.p.L1 && !w.p.L9) { addLord(w, 8, { x: 0, y: 0 }); w.ninth = 1; } for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); for (const id in w.p) { const p = w.p[id]; if (p.npc) { if (!w.v[p.v].lord) p.name = w.v[p.v].name = npcName(+id.slice(1)); } else { const v = w.v[p.v]; if (!v.auto) { v.auto = 1; v.rally = ''; } delete v.list; if (v.tq && v.tq.length) follow(w, v); if (!v.lanes) { v.lanes = 1; for (const b of v.b) for (const q of heads(b)) if (q !== b.q[0]) q.s = v.at; } unwall(w, v); untower(w, v); if (!p.paid) { p.paid = p.quest > 11 ? 3 : p.quest > 8 ? 2 : 1; w.gifted = ageGift(w, v); } } } for (const id in w.p) if (w.p[id].won && !Object.values(w.v).some(v => v.liege)) homage(w, w.p[id], w.now); for (const v of Object.values(w.v)) if (v.lord) w.p[v.owner].prot = 0; school(w); rezone(w); atomic(w); enroll(w); for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); return w; }
+    shrink(w); epic(w); swift(w); brisk(w); hasten(w); hurry(w); uplift(w); crowd(w); widen(w); if (w.p.L1 && !w.p.L9) { addLord(w, 8, { x: 0, y: 0 }); w.ninth = 1; } for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); for (const id in w.p) { const p = w.p[id]; if (p.npc) { if (!w.v[p.v].lord) p.name = w.v[p.v].name = npcName(+id.slice(1)); } else { const v = w.v[p.v]; if (!v.auto) { v.auto = 1; v.rally = ''; } delete v.list; if (v.tq && v.tq.length) follow(w, v); if (!v.lanes) { v.lanes = 1; for (const b of v.b) for (const q of heads(b)) if (q !== b.q[0]) q.s = v.at; } unwall(w, v); untower(w, v); if (!p.paid) { p.paid = p.quest > 11 ? 3 : p.quest > 8 ? 2 : 1; w.gifted = ageGift(w, v); } if (!p.learn) { p.learn = 1; p.quest = [0, 1, 2, 8, 20, 22, 23, 24][p.quest] ?? QUESTS.length; } } } for (const id in w.p) if (w.p[id].won && !Object.values(w.v).some(v => v.liege)) homage(w, w.p[id], w.now); for (const v of Object.values(w.v)) if (v.lord) w.p[v.owner].prot = 0; school(w); rezone(w); atomic(w); enroll(w); for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); return w; }
   function addNpc(w, i, tier, spot) {
     const s = spot || freeSpot(w, 1.5); if (!s) return null;
     const id = 'v' + w.id++, pid = 'n' + i, name = npcName(i);
@@ -753,7 +782,7 @@
   function recruit(v, n, paid) { for (; n >= 1; n--) { const u = ['spear', 'sword', 'sword', 'archer', 'sword', 'ram'][(count(v.u) + v.tier) % (v.tier > 2 ? 6 : 4)]; if (paid) { if (!canPay(v, UNIT[u].cost)) return Math.min(n, 1); pay(v, UNIT[u].cost, -1); } v.u[u] = (v.u[u] || 0) + 1; } return n; }
   const newStat = () => ({ trained: 0, raids: 0, camps: 0, scouts: 0, loot: 0, lost: 0, off: 0, def: 0 });
   function create(o) {
-    const w = { ver: 2, league: 2, stage: 2, dates: OPEN.join(), lite: 1, swift: 1, fast: FAST, quick: QUICK, early: EARLY, rise: RISE, atomic: 1, epic: o.now, seed: o.seed | 0, rng: o.seed | 0, now: o.now, born: o.now, speed: o.speed || 1, size: o.size || SIZE, prot: o.prot == null ? 24 * HOUR * 1000 / (o.speed || 1) : o.prot, id: 1, nn: 0, v: {}, p: {}, m: [], rep: {} };
+    const w = { ver: 2, young: o.young, league: 2, stage: 2, dates: OPEN.join(), lite: 1, swift: 1, fast: FAST, quick: QUICK, early: EARLY, rise: RISE, atomic: 1, epic: o.now, seed: o.seed | 0, rng: o.seed | 0, now: o.now, born: o.now, speed: o.speed || 1, size: o.size || SIZE, prot: o.prot == null ? 24 * HOUR * 1000 / (o.speed || 1) : o.prot, id: 1, nn: 0, v: {}, p: {}, m: [], rep: {} };
     const n = o.npcs == null ? RIVALS : o.npcs, camps = o.camps == null ? 10 : o.camps;
     if (o.lords !== 0) crown(w);
     w.rivals = 3; for (let i = 0; i < n; i++) addNpc(w, w.nn++, RANKS[i % 10]);
@@ -769,7 +798,7 @@
     const v = w.v[id] = { id, x: s.x, y: s.y, owner: pid, name, at: w.now, ts: Math.floor(rnd(w) * 1e6), id2: 1, age: 1, tech: {}, r: { wood: 80, stone: 40, wool: 40, grain: 100 }, n: [], g: [], b: [], p: [], u: {}, wide: 1, intel: {}, rally: '', auto: 1, lanes: 1 };
     genTown(v); v.b.push({ i: 'b' + v.id2++, k: 'center', x: MID - 1.5 | 0, y: MID - 1.5 | 0, w: 0, q: [] });
     for (let i = 0; i < 4; i++) { const t = i < 2 ? findWork(v, 'grain') : null; v.p.push({ i: v.id2++, j: t ? t.i : '', was: '', res: t ? 'grain' : '', ...(t ? {} : { n: 1 }) }); }
-    w.p[pid] = { id: pid, name, npc: false, v: id, prot: w.now + w.prot, quest: 0, paid: 1, hit: 0, flags: {}, born: w.now, host: w.now + hours(w, HOST.gap), stat: newStat() }; w.rep[pid] = [];
+    w.p[pid] = { id: pid, name, npc: false, v: id, prot: w.now + w.prot, quest: 0, guide: 1, learn: 1, paid: 1, hit: 0, flags: {}, born: w.now, host: w.now + hours(w, HOST.gap), stat: newStat() }; w.rep[pid] = [];
     const near = Object.values(w.v).filter(o => o.npc && o.tier === 1 && dist(o, v) <= 4.2).length;
     for (let i = near; i < 3; i++) { const q = freeSpot(w, 1, v, 4, rim); if (q) addNpc(w, w.nn++, 1, q); }
     talent(w);
@@ -1001,7 +1030,7 @@
       p.asked = t; p.offer = { c: q.clan, from: q.id, until: t + hours(w, CLAN.invite) }; return pen(w, q, p, 'invite', t, 0);
     }
     const pals = crowdOf(w, c).filter(q => q.npc); if (!pals.length) return;
-    const snake = pals.find(q => q.mood === 'sly' && rnd(w) < .03 * (1.5 - bond(w, q, p, t))); if (snake && snake.tier > 1 && t - p.joined > hours(w, 72) && t - (p.stabbed || -1e15) > hours(w, CLAN.stab) && p.prot <= t && !p.hold) return stab(w, snake, t, me);
+    const snake = pals.find(q => q.mood === 'sly' && rnd(w) < .03 * (1.5 - bond(w, q, p, t))); if (snake && snake.tier > 1 && t - p.joined > hours(w, 72) && t - (p.stabbed || -1e15) > hours(w, CLAN.stab) && !safe(w, p, t) && !p.hold) return stab(w, snake, t, me);
     if (p.plea || p.hold || t - (p.begged || -1e15) < hours(w, CLAN.plea) || rnd(w) > .4) return; // 求助：請玩家打一個附近的非盟友，優先挑交戰中的同盟
     const o = Object.values(w.v).filter(o => o.npc && !o.lord && !kin(w, o, me) && reach(w, me, o, t) && w.p[o.owner].prot <= t && dist(o, me) < 14).sort((a, b) => (c.foe === b.clan) - (c.foe === a.clan) || dist(a, me) - dist(b, me))[0], q = pals[Math.floor(rnd(w) * pals.length)]; if (!o) return;
     p.begged = t; p.plea = { to: o.id, from: q.id, until: t + hours(w, 24) }; pen(w, q, p, 'plea', t, 0, o.name);
@@ -1109,7 +1138,7 @@
     settle(w, v, t); dirty(home); dirty(v);
     const me = w.p[home.owner], foe = v.owner ? w.p[v.owner] : null, base = { from: home.name, to: v.name, fromId: home.id, toId: v.id, kind: m.kind, ta: spot(v) };
     if (m.kind === 'scout') return scout(w, m, home, v, me, foe, base, t);
-    if (foe && foe.prot > t) { report(w, me.id, { ...base, type: 'note', text: '對方仍在保護期，部隊折返。' }); return turnBack(w, m, t); }
+    if (foe && safe(w, foe, t)) { report(w, me.id, { ...base, type: 'note', text: '對方仍在保護期，部隊折返。' }); return turnBack(w, m, t); }
     const road = m.end - m.s, sent = { ...m.u }, shot = m.u.siege && flying(home) ? flak(w, v, m.u) : 0, a = power(m.u, home), A = a.all * (.93 + rnd(w) * .14), D = defence(v, a);
     const win = A > D, x = Math.pow(Math.min(A, D) / Math.max(A, D, 1), 1.5), raid = m.kind === 'raid', lf = raid ? 1 / (1 + x) : 1, wf = raid ? x / (1 + x) : x;
     const guard = v.camp ? { wolf: Math.round(v.wolf) } : { ...v.u }, room = capacity(home, m.u), lostA = lose(w, m.u, (win ? wf : lf) * (1 - fx(home, 'heal'))); if (shot) lostA.siege = (lostA.siege || 0) + shot;
@@ -1153,7 +1182,7 @@
   const coverOf = v => 1 - Math.min(.75, (v.npc ? v.age > 5 ? 1 : 0 : own(v, 'shelter')) * NUKE.cover + fx(v, 'lead'));
   function nukeWhy(w, p, v, o) {
     if (v.age < 6) return `需要${AGES[6]}`; if (!v.nuke) return '還沒有核彈'; if (!o || o.id === v.id) return '請選擇目標'; if (o.camp) return '核彈只能打村莊'; if (o.lord) return '領主有自己的防空網，核彈打不到，要靠部隊打贏';
-    if (!reach(w, v, o, w.now)) return gate(w, ringOf(w, o)); if (w.p[o.owner].prot > w.now) return '對方還在保護期'; return '';
+    if (!reach(w, v, o, w.now)) return gate(w, ringOf(w, o)); if (safe(w, w.p[o.owner], w.now)) return '對方還在保護期'; return '';
   }
   function fire(w, v, o, t, m) {
     (w.nk ||= []).push({ id: w.id++, from: v.id, to: o.id, a: { x: v.x, y: v.y }, b: { x: o.x, y: o.y }, s: t, end: t + hours(w, NUKE.flight / (1 + fx(v, 'flight'))), at: m ? m.id : undefined }); w.p[v.owner].prot = 0;
@@ -1207,7 +1236,7 @@
     }
     if (p.foray <= t && (!p.hold || p.foray < p.hold.next)) return foray(w, p, t);
     if (!p.hold) { // 領主征討
-      if (p.prot > t) { p.host = p.prot; return; } // 保護期內不征討，順延
+      if (safe(w, p, t)) { p.host = Math.max(p.prot, green(w, p) ? t + hours(w, 6) : 0); return; } // 保護期內不征討，順延
       const day = (t - p.born) / hours(w, 24), left = Object.values(w.v).filter(o => o.lord && !p.flags[o.lord]), foes = left.filter(o => reach(w, o, v, t) && !lacks(p, o).length), home = raider(w, v, foes); p.host = t + hours(w, HOST.gap); if (!left.length || p.won) { p.host = 0; return; } if (!home) return; if (relent(w, home, p, t)) return;
       const a = hostOf(day) / atkMul(home), g = { sword: Math.ceil(a * .55 / 10), ram: Math.ceil(a * .45 / UNIT.ram.atk) }, trip = travelMs(w, home, v, g, home); // 來打玩家的部隊跟玩家出兵用同一個行軍公式
       w.m.push({ id: 'm' + w.id++, from: home.id, to: v.id, u: g, kind: 'raid', s: t, end: t + trip, back: false, loot: null, host: 1 }); succor(w, p, t); if (rnd(w) < .3) pen(w, home, p, 'host', t, 2e4);
@@ -1225,7 +1254,7 @@
   }
   /** 附近的一般電腦村莊像玩家一樣來搶一次。人手不足時臨時徵召，回村就解散，不會讓肥羊越養越強 */
   function foray(w, p, t) {
-    p.foray = t + hours(w, FORAY.gap + rnd(w) * FORAY.more); if (p.prot > t) { p.foray = p.prot + hours(w, rnd(w) * 8); return; }
+    p.foray = t + hours(w, FORAY.gap + rnd(w) * FORAY.more); if (safe(w, p, t)) { p.foray = Math.max(p.prot, t) + hours(w, rnd(w) * 8 + (green(w, p) ? 4 : 0)); return; }
     const gap = hours(w, FORAY.rest), wait = Math.max(p.hit ? p.hit + hours(w, FORAY.gap) : 0, p.host && p.host - t < gap ? p.host + gap : 0, p.host ? p.host - hours(w, HOST.gap) + gap : 0); if (wait > t) { p.foray = wait; return; } // 剛被打過，或領主快到、剛走，就晚點再來
     const v = w.v[p.v], near = Object.values(w.v).filter(o => o.npc && !o.lord && !kin(w, o, v) && reach(w, o, v, t)).sort((x, y) => dist(x, v) - dist(y, v)).slice(0, FORAY.near); if (!near.length) return;
     const o = raider(w, v, near); if (relent(w, o, p, t)) return; const day = (t - p.born) / hours(w, 24), all = Object.values(w.v).filter(q => q.npc && !q.lord), rich = known(o), might = all.length > 1 ? all.filter(q => q !== o && known(q) < rich).length / (all.length - 1) : .5; settle(w, o, t); // 研究越多的村莊帶來的部隊越強
@@ -1321,12 +1350,12 @@
   const hired = p => { delete p.n; delete p.no; };
   const chosen = (v, ids) => Array.isArray(ids) ? v.p.filter(p => ids.includes(p.i)) : [];
   function checkSend(w, p, v, a) {
-    if (!has(KIND, a.kind)) return '請選擇任務'; const to = has(w.v, a.to) ? w.v[a.to] : null;
+    if (!has(KIND, a.kind)) return '請選擇任務'; if (green(w, p)) return `${AGES[1]}還不能出兵，升到${AGES[YOUNG]}就開放`; const to = has(w.v, a.to) ? w.v[a.to] : null;
     if (!to || to.id === v.id) return '請選擇目標'; if (!reach(w, v, to, w.now)) return gate(w, ringOf(w, to)); if (a.kind !== 'scout' && lacks(p, to).length) return `先打贏領主 1 到 ${GUARDS}，還差${lacks(p, to).map(i => LORDS[i - 1][0]).join('、')}`;
     if (w.m.filter(m => m.from === v.id).length >= 40) return '在外的車隊太多了';
     const g = cleanUnits(a.units); if (!count(g)) return '請選擇部隊';
     for (const u in g) { if (g[u] > (v.u[u] || 0)) return `${titleOf(v, u)}不夠`; if ((a.kind === 'scout') !== !!UNIT[u].scout) return a.kind === 'scout' ? `偵察只能派${titleOf(v, 'dog')}` : `${titleOf(v, 'dog')}只能偵察`; }
-    if (to.owner && a.kind !== 'scout' && w.p[to.owner].prot > w.now) return '對方還在保護期'; if (vassal(to, p) && a.kind !== 'scout') return `${to.name}已向你稱臣`;
+    if (to.owner && a.kind !== 'scout' && safe(w, w.p[to.owner], w.now)) return '對方還在保護期'; if (vassal(to, p) && a.kind !== 'scout') return `${to.name}已向你稱臣`;
     return '';
   }
   function cleanUnits(s) { const g = {}; if (s && typeof s === 'object') for (const u of UIDS) { const n = has(s, u) ? int(s[u]) : 0; if (n && n < 1e5) g[u] = n; } return g; }
@@ -1437,9 +1466,16 @@
       p.prot = 0; p.trek = { s: w.now, end: w.now + hours(w, THRONE.trek) }; home(w, v, w.now); news(w, w.now, 'flag', `${v.name}宣布獨立，前往王座之丘`, v); return yes('宣布獨立！全村啟程前往王座之丘');
     },
     quest(w, p, v) {
-      const q = QUESTS[p.quest]; if (!q || !q.ok(v, p)) return no('任務還沒完成');
-      RES.forEach((r, i) => { v.r[r] = Math.max(v.r[r], Math.min(cap(v), v.r[r] + q.gift[i])); }); dirty(v); p.quest++; return yes('獎勵已入庫');
+      const q = task(v, p); if (!q || q.age > v.age || !q.ok(v, p)) return no('任務還沒完成'); p.quest++; if (!q.gift) return yes();
+      RES.forEach((r, i) => { v.r[r] = Math.max(v.r[r], Math.min(cap(v), v.r[r] + q.gift[i])); }); dirty(v); return yes(p.guide ? `獲得${RES.map((r, i) => q.gift[i] ? ` ${RES_NAME[r]} ${q.gift[i]}` : '').join('')}` : '獎勵已入庫');
     },
+    /** 新手獎勵：教學指定的那一項研究開始後，可以免費直接完成一次 */
+    rush(w, p, v) {
+      const q = task(v, p), t = q && p.guide && q.rush ? q.go.split(':')[1] : ''; if (!t || tech(v, t) || !asked(v, t)) return no('現在不能直接完成');
+      for (const b of v.b) if (b.q) b.q = b.q.filter(o => o.t !== t); v.tq = waiting(v).filter(k => k !== t); v.tech[t] = 1; dirty(v); follow(w, v); return yes(`${TECH[t].name}研究完成`);
+    },
+    /** 跳過新手教學：所有按鈕打開，任務照樣可以領 */
+    skip(w, p) { p.guide = 0; return yes('教學已關閉'); },
     /** 寄信給任何村莊；電腦看完內容，過一會兒照個性回信 */
     mail(w, p, v, a) {
       const o = has(w.v, a.to) ? w.v[a.to] : null, x = Talk.clean(a.x); if (!o || o.camp || o === v) return no('找不到收信的村莊'); if (o.npc && shut(w, o)) return no(gate(w, ringOf(w, o))); if (!x) return no('信裡還沒寫字');
@@ -1506,7 +1542,7 @@
     const grudge = p.grudge && w.p[p.grudge] ? w.p[p.grudge] : null; p.grudge = null; rogue(w, p, v, t, grudge);
     const M = MOOD[v.mood]; if (v.tier < 2 || w.m.filter(m => m.from === v.id && !m.wave && !m.host).length >= M.team || !grudge && rnd(w) > M.act) return;
     // 守王座時圍攻大軍由領主派出，其他村莊照平常的頻率出手，不受影響
-    const open = o => { const q = w.p[o.owner]; return o.id !== v.id && !o.camp && !kin(w, v, o) && reach(w, v, o, t) && !(o.lord && v.npc && count(o.u) < lordMen(o) * .7) && !(v.lord && q.hold) && !(v.liege && (o.id === w.p[v.liege].v || kin(w, o, w.v[w.p[v.liege].v]))) && q.prot <= t && !(q.flags && q.flags[v.lord]); };
+    const open = o => { const q = w.p[o.owner]; return o.id !== v.id && !o.camp && !kin(w, v, o) && reach(w, v, o, t) && !(o.lord && v.npc && count(o.u) < lordMen(o) * .7) && !(v.lord && q.hold) && !(v.liege && (o.id === w.p[v.liege].v || kin(w, o, w.v[w.p[v.liege].v]))) && !safe(w, q, t) && !(q.flags && q.flags[v.lord]); };
     const force = share => { const g = {}; for (const u of ['sword', 'ram']) { const n = Math.floor((v.u[u] || 0) * share); if (n) g[u] = n; } return g; };
     let o = grudge && open(w.v[grudge.v]) ? w.v[grudge.v] : null;
     if (!o) {
@@ -1535,17 +1571,17 @@
   function view(w, pid) {
     const p = w.p[pid], v = w.v[p.v]; settle(w, v, w.now);
     const lock = o => shut(w, o) ? opensAt(w, ringOf(w, o)) : undefined, seen = m => w.v[m] && !lock(w.v[m]);
-    const map = Object.values(w.v).map(o => o.camp ? { id: o.id, x: o.x, y: o.y, name: o.name, camp: o.camp, mine: o.mine, shut: lock(o) } : { shut: o.owner === pid ? undefined : lock(o), id: o.id, x: o.x, y: o.y, name: o.name, hp: hpOf(o), rad: o.rad > w.now ? o.rad : 0, npc: !!o.npc, lord: o.lord, age: ageOf(o), rk: ranksIn(o, UNIT), men: o.lord ? lordMen(o) : undefined, flag: o.lord ? !!p.flags[o.lord] : false, liege: vassal(o, p) || undefined, clan: (clanOf(w, o) || {}).name, kin: o.owner !== pid && kin(w, o, v), need: o.lord > GUARDS ? lacks(p, o).map(i => LORDS[i - 1][0]) : undefined, me: o.owner === pid, pop: fame(w, o), prot: w.p[o.owner].prot > w.now ? w.p[o.owner].prot : 0 });
+    const map = Object.values(w.v).map(o => o.camp ? { id: o.id, x: o.x, y: o.y, name: o.name, camp: o.camp, mine: o.mine, shut: lock(o) } : { shut: o.owner === pid ? undefined : lock(o), id: o.id, x: o.x, y: o.y, name: o.name, hp: hpOf(o), rad: o.rad > w.now ? o.rad : 0, npc: !!o.npc, lord: o.lord, age: ageOf(o), rk: ranksIn(o, UNIT), men: o.lord ? lordMen(o) : undefined, flag: o.lord ? !!p.flags[o.lord] : false, liege: vassal(o, p) || undefined, clan: (clanOf(w, o) || {}).name, kin: o.owner !== pid && kin(w, o, v), need: o.lord > GUARDS ? lacks(p, o).map(i => LORDS[i - 1][0]) : undefined, me: o.owner === pid, pop: fame(w, o), prot: w.p[o.owner].prot > w.now ? w.p[o.owner].prot : 0, green: green(w, w.p[o.owner]) || undefined });
     const rank = Object.values(w.p).map(q => ({ name: q.name, vid: q.v, npc: q.npc, me: q.id === pid, age: ageOf(w.v[q.v]), pop: fame(w, w.v[q.v]), loot: q.stat.loot, off: q.stat.off, def: q.stat.def }));
-    const inc = w.m.filter(m => m.to === v.id && !m.back && m.kind !== 'scout' && m.kind !== 'aid').map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, foe: true, kind: m.kind, wave: m.wave, host: m.host, u: m.wave || m.host ? m.u : undefined })), q = QUESTS[p.quest];
+    const inc = w.m.filter(m => m.to === v.id && !m.back && m.kind !== 'scout' && m.kind !== 'aid').map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, foe: true, kind: m.kind, wave: m.wave, host: m.host, u: m.wave || m.host ? m.u : undefined }));
     return {
       now: w.now, seed: w.seed, size: w.size, speed: w.speed, name: p.name, v, rate: { ...plan(w, v).r }, cap: cap(v), power: Math.round(defence(v, power({ sword: 1 }, null))), hide: hidden(v), pop: popUsed(w, v), popCap: popCap(v), crew: crew(v), flat: flat(v), prot: p.prot > w.now ? p.prot : 0,
       fly: { cost: flyCost(w, v) }, hp: hpOf(v), fix: hpOf(v) < KEEP ? { one: fixCost(v, Math.min(25, KEEP - hpOf(v))), all: fixCost(v, KEEP - hpOf(v)) } : null,
       goal: { flags: Object.keys(p.flags).length, of: LORDS.length, opens: stage(w) ? opensAt(w, 0) : 0, hub: w.hub, trek: p.trek, hold: p.hold && { s: p.hold.s, end: p.hold.end, n: p.hold.n, of: THRONE.waves }, hail: !!p.won && !p.hailed, won: p.won ? Math.max(1, Math.round((p.won - p.born) / DAY)) : 0, wait: p.wait > w.now ? p.wait : 0, why: throneWhy(w, p, v), cost: THRONE.cost, day: Math.floor((w.now - p.born) / DAY) + 1 },
-      stat: p.stat, quest: q ? { n: p.quest + 1, of: QUESTS.length, text: q.text, go: q.go, gift: q.gift, done: !!q.ok(v, p) } : null, map, rank, m: w.m.filter(m => m.from === v.id), inc, far: w.m.filter(m => w.v[m.from].npc && w.v[m.to].npc && seen(m.from) && seen(m.to) && m.kind !== 'scout').map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, far: true, u: m.u })), war: (w.war || []).filter(r => seen(r.fromId) && seen(r.toId)), nukes: (w.nk || []).filter(n => n.from === v.id || n.to === v.id || seen(n.from) && seen(n.to)).map(n => ({ ...n, foe: n.to === v.id })), booms: w.booms || [], arsenal: v.age > 4 ? { ore: v.ore || 0, need: oreNeed(v), ready: !!v.nuke, tact: tech(v, 'tact'), shield: shieldOf(v, null), cover: coverOf(v), flight: hours(w, NUKE.flight / (1 + fx(v, 'flight'))), kill: Math.min(.95, NUKE.kill + fx(v, 'yield')) } : null, stage: stage(w), rep: w.rep[pid], club: clubs(w, p, v, seen), out: p.out, league: heat(w, p, v), news: w.news || [], aid: w.m.filter(m => m.kind === 'aid' && m.to === v.id).map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, u: m.u, aid: true })), mail: w.mail && w.mail[pid] || {},
+      stat: p.stat, quest: questOf(v, p), map, rank, m: w.m.filter(m => m.from === v.id), inc, far: w.m.filter(m => w.v[m.from].npc && w.v[m.to].npc && seen(m.from) && seen(m.to) && m.kind !== 'scout').map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, far: true, u: m.u })), war: (w.war || []).filter(r => seen(r.fromId) && seen(r.toId)), nukes: (w.nk || []).filter(n => n.from === v.id || n.to === v.id || seen(n.from) && seen(n.to)).map(n => ({ ...n, foe: n.to === v.id })), booms: w.booms || [], arsenal: v.age > 4 ? { ore: v.ore || 0, need: oreNeed(v), ready: !!v.nuke, tact: tech(v, 'tact'), shield: shieldOf(v, null), cover: coverOf(v), flight: hours(w, NUKE.flight / (1 + fx(v, 'flight'))), kill: Math.min(.95, NUKE.kill + fx(v, 'yield')) } : null, stage: stage(w), rep: w.rep[pid], club: clubs(w, p, v, seen), out: p.out, league: heat(w, p, v), news: w.news || [], aid: w.m.filter(m => m.kind === 'aid' && m.to === v.id).map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, u: m.u, aid: true })), mail: w.mail && w.mail[pid] || {},
     };
   }
   /** 某一圈在真實的第幾天開放 */
   const openDay = ring => Math.floor((OPEN[ring] - 1) / FAST) + 1;
-  return { BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, lane, has, dist, count, total, tech, cap, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, act, view, cleanName };
+  return { BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, PAID, YOUNG, lane, has, dist, count, total, tech, cap, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, act, view, cleanName };
 });
