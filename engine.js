@@ -91,7 +91,7 @@
   const MINE = { n: 4, top: 3, gap: 10, men: 34, lv: 4 };
   const WOLF = { name: '野狼', atk: 0, df: 7, dm: 6, sp: 0, cap: 0, up: 0 };
   const UIDS = Object.keys(UNIT);
-  const KIND = { raid: '掠奪', assault: '強攻', scout: '偵察' };
+  const KIND = { raid: '掠奪', assault: '圍攻', scout: '偵察' };
 
   // fx 是效果與幅度，同一種效果相加；at 研究地點、need 前置技術
   const TECH = {
@@ -734,6 +734,7 @@
     const best = all.filter(v => v.top === 5); best.slice(0, most).forEach(v => raise(v, 6)); all.filter(v => v.top === 4).sort((a, b) => known(b) - known(a)).slice(0, Math.round(all.length * (TALENT[1][1] - TALENT[0][1]))).forEach(v => raise(v, 5));
   }
   function rename(w) { for (const v of Object.values(w.v)) if (v.tech && !v.tech.dog4 && (v.tech.dog5 || (v.tq || []).includes('dog5') || (v.b || []).some(b => (b.q || []).some(q => q.t === 'dog5')))) v.tech.dog4 = 1; // 獵犬多了一階，先前跳過的補上
+    for (const m of w.m) if (m.kind === 'assault' && !m.wave) m.kind = 'raid'; // 強攻已取消，舊存檔還在路上的改成掠奪
     shrink(w); epic(w); swift(w); brisk(w); hasten(w); hurry(w); uplift(w); crowd(w); widen(w); if (w.p.L1 && !w.p.L9) { addLord(w, 8, { x: 0, y: 0 }); w.ninth = 1; } for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); for (const id in w.p) { const p = w.p[id]; if (p.npc) { if (!w.v[p.v].lord) p.name = w.v[p.v].name = npcName(+id.slice(1)); } else { const v = w.v[p.v]; if (!v.auto) { v.auto = 1; v.rally = ''; } delete v.list; if (v.tq && v.tq.length) follow(w, v); if (!v.lanes) { v.lanes = 1; for (const b of v.b) for (const q of heads(b)) if (q !== b.q[0]) q.s = v.at; } unwall(w, v); untower(w, v); if (!p.paid) { p.paid = p.quest > 11 ? 3 : p.quest > 8 ? 2 : 1; w.gifted = ageGift(w, v); } } } for (const id in w.p) if (w.p[id].won && !Object.values(w.v).some(v => v.liege)) homage(w, w.p[id], w.now); for (const v of Object.values(w.v)) if (v.lord) w.p[v.owner].prot = 0; school(w); rezone(w); atomic(w); enroll(w); for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); return w; }
   function addNpc(w, i, tier, spot) {
     const s = spot || freeSpot(w, 1.5); if (!s) return null;
@@ -810,10 +811,11 @@
     v.folk = Math.min(v.folk, folkMax(v));
   }
   /** 領主的恢復能力：從零補滿守軍、資源、主堡各要幾小時，不花資源，讓玩家一直有得打 */
-  const REVIVE = { men: 3, loot: 4, hp: 6 };
+  const REVIVE = { men: 3, loot: 4, hp: 6, rest: 12 }; // rest：主堡被打掉耐久後，隔這麼久沒人再打才開始修，讓人能分幾次打到歸零
   function revive(w, v, ms) {
     const h = ms / hours(w, 1), top = cap(v), most = lordMen(v), room = most - count(v.u); for (const r of RES) v.r[r] = Math.min(top, v.r[r] + top * h / REVIVE.loot);
     v.grow = room > 0 ? recruit(v, Math.min(room, (v.grow || 0) + most * h / REVIVE.men)) : 0;
+    if (v.sore && v.at < v.sore + hours(w, REVIVE.rest)) return;
     if (hpOf(v) < KEEP) { v.sew = (v.sew || 0) + KEEP * h / REVIVE.hp; const n = Math.floor(v.sew); v.sew -= n; v.hp = Math.min(KEEP, hpOf(v) + n); } else v.sew = 0;
   }
   function settle(w, v, t) {
@@ -1125,13 +1127,13 @@
     }
     if (alive) learn(w, home, v, { took, room: left, bad: !win }); else if (!home.npc && has(home.intel, v.id)) home.intel[v.id].bad = 1;
     const r = { ...base, mine: v.mine, ore: m.ore, shot, rk: { a: ranksIn(home, sent), d: ranksIn(v, guard) }, win, sent, lostA, guard, lostD, loot, bulk, room: left || room, broke, aid: aid.length ? aid : undefined };
-    const at = { x: v.x, y: v.y }, dent = win && foe && !foe.hold && !foe.trek ? Math.min(hpOf(v), HIT[raid ? 'raid' : 'assault']) : 0; if (dent) v.hp = hpOf(v) - dent;
-    r.hp = foe ? hpOf(v) : null; r.dent = dent; const flew = dent > 0 && v.hp <= 0 && flee(w, foe, v, m, t);
+    const at = { x: v.x, y: v.y }, dent = win && foe && !foe.hold && !foe.trek ? Math.min(hpOf(v), HIT[raid ? 'raid' : 'assault']) : 0; if (dent) { v.hp = hpOf(v) - dent; if (v.lord) v.sore = t; }
+    r.hp = foe ? hpOf(v) : null; r.dent = dent; const down = dent > 0 && v.hp <= 0, flew = down && flee(w, foe, v, m, t); if (down && v.lord) { v.hp = KEEP; v.sore = 0; } // 領主就算沒空地可飛，主堡也修好重來
     report(w, me.id, { ...r, loot: m.loot || loot, more, flew, type: 'atk', guard: alive ? guard : null, lostD: alive ? lostD : null });
     if (foe) report(w, foe.id, { ...r, type: 'def', win: !win });
     if (foe && foe.npc && !me.npc) { if (win) grief(w, v, me, t, flew, took); else react(w, v, me, 'mock', t); } else if (foe && !foe.npc && home.npc && (!m.wave || rnd(w) < .2)) react(w, home, foe, win ? 'gloat' : 'sore', t, took);
     if (home.npc && v.npc) { w.war = (w.war || []).concat({ id: w.id++, t, fromId: home.id, toId: v.id, win, sent, guard, took }).slice(-8); } // 電腦互打的最近幾場，給地圖演出用
-    if (win && v.lord && !raid && me.flags && !me.flags[v.lord]) { me.flags[v.lord] = 1; news(w, t, 'flag', `${home.name}奪下${v.name}的王旗`, v, home); pen(w, v, me, 'flag', t, 9e4); report(w, me.id, { ...base, type: 'note', text: `奪得${v.name}的王旗，目前 ${Object.keys(me.flags).length}/${LORDS.length} 面。${Object.keys(me.flags).length === LORDS.length ? '可以宣布獨立了。' : ''}` }); }
+    if (down && v.lord && me.flags && !me.flags[v.lord]) { me.flags[v.lord] = 1; news(w, t, 'flag', `${home.name}奪下${v.name}的王旗`, v, home); pen(w, v, me, 'flag', t, 9e4); report(w, me.id, { ...base, type: 'note', text: `奪得${v.name}的王旗，目前 ${Object.keys(me.flags).length}/${LORDS.length} 面。${Object.keys(me.flags).length === LORDS.length ? '可以宣布獨立了。' : ''}` }); }
     if (win && !me.npc) favor(w, me, v, t); if (foe && foe.npc) avenge(w, v, me, t);
     if (flew && (v.lord || v.tier > 2 || !foe.npc || !me.npc || v.clan)) news(w, t, 'fall', `${v.name}被${home.name}打飛了`, { ...v, ...at }, home); // 小村莊互打太常見，不報
     if (win && foe && foe.hold) topple(w, foe, v, t);
@@ -1403,8 +1405,8 @@
       const got = Math.min(Math.floor(n * rate(v)), Math.floor(cap(v) - v.r[a.b])); if (got <= 0) return no('倉庫放不下了');
       v.r[a.a] -= Math.min(n, Math.ceil(got / rate(v))); v.r[a.b] += got; dirty(v); return yes(`換到 ${got} ${RES_NAME[a.b]}`);
     },
-    /** 一般村莊只能掠奪；打領主一律是強攻，打到一方全滅 */
-    send(w, p, v, a) { if (a.kind !== 'scout') a = { ...a, kind: has(w.v, a.to) && w.v[a.to].lord ? 'assault' : 'raid' }; const e = checkSend(w, p, v, a); if (e) return no(e); const o = w.v[a.to]; if (kin(w, v, o) && a.kind !== 'scout') { if (!a.sure) return no('對方是你的盟友，攻擊會被同盟除名'); leave(w, p, w.now, o); } launch(w, p, v, a); return yes(`${KIND[a.kind]}部隊出發`); },
+    /** 出兵只有掠奪和偵察，打領主也一樣 */
+    send(w, p, v, a) { if (a.kind !== 'scout') a = { ...a, kind: 'raid' }; const e = checkSend(w, p, v, a); if (e) return no(e); const o = w.v[a.to]; if (kin(w, v, o) && a.kind !== 'scout') { if (!a.sure) return no('對方是你的盟友，攻擊會被同盟除名'); leave(w, p, w.now, o); } launch(w, p, v, a); return yes(`${KIND[a.kind]}部隊出發`); },
     /** 發射核彈：to 是村莊；有戰術核彈時，at 可以是正朝自己來的領主大軍 */
     nuke(w, p, v, a) {
       if (a.at != null) { if (!v.nuke) return no('還沒有核彈'); if (!tech(v, 'tact')) return no('需要先研究戰術核彈'); const m = w.m.find(m => m.id === a.at && m.to === v.id && !m.back && (m.wave || m.host)); if (!m) return no('找不到這支大軍'); v.nuke = 0; strike(w, p, v, m); return yes('戰術核彈命中大軍'); }
@@ -1543,5 +1545,5 @@
   }
   /** 某一圈在真實的第幾天開放 */
   const openDay = ring => Math.floor((OPEN[ring] - 1) / FAST) + 1;
-  return { BASE, FAST, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, lane, has, dist, count, total, tech, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, act, view, cleanName };
+  return { BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, lane, has, dist, count, total, tech, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, act, view, cleanName };
 });
