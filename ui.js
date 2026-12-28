@@ -382,7 +382,7 @@
   function nukeHTML(t) {
     const a = V.arsenal, n = flying(t.id); if (n) return `<div class="eff rad"><span>核彈正在飛過去，<b>${left(n.end)}</b>後命中。</span></div>`; if (!a || V.v.age < 6 || t.camp || t.lord || !a.ready) return '';
     if (panel.arm !== t.id) return `<button class="go alt" data-do="arm">發射核彈</button>`;
-    return `<div class="eff rad"><span>飛行約 ${mins(a.flight)}，對方會收到警報。命中會炸掉約 ${Math.round(a.kill * 100)}% 守軍，主堡耐久減 ${E.NUKE.hit}，留下約 ${real(E.NUKE.rad)}輻射。</span><span>可能被防空飛彈攔下，對方也可能先飛走。發射後，附近的電腦村莊會聯手報復你${V.prot ? '，你的保護也會立刻結束' : ''}。</span>${t.kin ? `<span class="bad">${esc(t.name)}是你的盟友，發射會被同盟除名。</span>` : ''}</div><div class="two"><button class="go alt" data-do="disarm">取消</button><button class="go" data-do="launch">確定發射</button></div>`;
+    return `<div class="eff rad"><span>飛行約 ${mins(a.flight)}，對方會收到警報。命中會炸掉約 ${Math.round(a.kill * 100)}% 守軍，主堡耐久減 ${E.NUKE.hit}，留下約 ${real(E.NUKE.rad)}輻射。</span><span>可能被防空飛彈攔下，對方也可能先飛走。發射後，附近的電腦村莊會聯手報復你。</span>${V.prot ? `<span class="bad">你的保護還剩 ${left(V.prot)}，發射後會立刻結束。</span>` : ''}${t.kin ? `<span class="bad">${esc(t.name)}是你的盟友，發射會被同盟除名。</span>` : ''}</div><div class="two"><button class="go alt" data-do="disarm">取消</button><button class="go" data-do="launch">確定發射</button></div>`;
   }
   /** 獲勝畫面：九位領主列隊稱臣 */
   function triumph() {
@@ -412,10 +412,12 @@
     if (!us.length) return h + `<div class="eff">村裡沒有${kind === 'scout' ? myUnit('dog') : '可出征的部隊'}</div><button class="go" data-do="need:${kind === 'scout' ? 'pen' : 'barracks'}">去訓練</button>`;
     if (kind !== 'scout') h += `<button class="go alt" data-do="suggest">依情報自動配兵</button>`;
     h += us.map(u => `<div class="u"><canvas data-unit="${u}"></canvas><div class="pick" style="grid-column:auto"><input id="sd-${u}" type="number" inputmode="numeric" min="0" placeholder="${myUnit(u)}" aria-label="${myUnit(u)}數量"><button data-do="fill:sd-${u}:${me.u[u]}">全部 ${me.u[u]}</button></div></div>`).join('');
-    if (V.prot && !t.camp && kind !== 'scout') h += '<div class="eff">出兵攻擊就會立刻放棄你的保護。</div>';
-    if (t.kin && kind !== 'scout') return h + `<div class="eff" id="est"></div><div class="eff"><span class="bad">${esc(t.name)}是你的盟友。攻擊會被${esc(t.clan)}除名，全盟都會記得。</span></div>${panel.sure === t.id ? '<div class="two"><button class="go alt" data-do="spare">取消</button><button class="go" data-do="send">背叛並出發</button></div>' : `<button class="go alt" data-do="turn:${t.id}">攻擊盟友</button>`}`;
-    return h + '<div class="eff" id="est"></div><button class="go" data-do="send">出發</button>';
+    const ward = warded(t), cost = ward ? `<div class="eff ward" role="alert"><b>這次出兵會結束你的保護</b><span>保護還剩 ${left(V.prot)}。部隊一出發保護就立刻結束，其他玩家、電腦村莊和領主都能攻打你。</span><span>偵察和打狼穴不會結束保護。</span></div>` : '';
+    if (t.kin && kind !== 'scout') return h + `<div class="eff" id="est"></div><div class="eff"><span class="bad">${esc(t.name)}是你的盟友。攻擊會被${esc(t.clan)}除名，全盟都會記得。</span></div>${panel.sure === t.id ? cost + '<div class="two"><button class="go alt" data-do="spare">取消</button><button class="go" data-do="send">背叛並出發</button></div>' : `<button class="go alt" data-do="turn:${t.id}">攻擊盟友</button>`}`;
+    return h + '<div class="eff" id="est"></div>' + (ward && panel.warn === t.id ? cost + '<div class="two"><button class="go alt" data-do="stay">先不要</button><button class="go" data-do="send">結束保護並出發</button></div>' : '<button class="go" data-do="send">出發</button>');
   }
+  /** 這次出兵會不會讓自己失去保護：打狼穴與偵察不會 */
+  const warded = t => !!V.prot && !!t && !t.camp && kind !== 'scout';
   const picked = () => { const g = {}; for (const u of E.UIDS) { const i = $('sd-' + u); const n = i ? Math.floor(+i.value) : 0; if (n > 0) g[u] = n; } return g; };
   function estimate() {
     const e = $('est'), t = V.map.find(o => o.id === target); if (!e || !t) return; const g = picked(); if (!E.count(g)) { e.textContent = '填入要派出的數量'; return; }
@@ -718,7 +720,7 @@
     same() { const p = V.v.p.find(q => q.i === picks[0]), at = E.index(V.v), k = q => { const t = at.get(q.j); return !t ? '' : t.w ? 'w' : E.resOf(t); }; if (p) picks = V.v.p.filter(q => k(q) === k(p)).map(q => q.i); bar(); },
     see(i) { scene = 'town'; show({ i }); const t = find(i); if (t) focusOn(t); }, open(k) { const b = V.v.b.find(o => o.k === k && !o.w) || V.v.b.find(o => o.k === k); if (b) DO.see(b.i); else if (V.v.age < E.BUILD[k].age) { toast(`需要${E.AGES[E.BUILD[k].age]}才能蓋${E.BUILD[k].name}`); DO.open('center'); } else startPlace(k); }, need: k => DO.open(k),
     fill(id, n) { $(id).value = n; estimate(); }, async trade() { document.activeElement?.blur(); await send({ type: 'trade', a: $('tA').value, b: $('tB').value, n: Math.floor(+$('tN').value) }); },
-    kind(k) { kind = k; drawPanel(true); }, suggest() { const s = suggest(target); for (const u of E.UIDS) if ($('sd-' + u)) $('sd-' + u).value = s.g[u] || ''; estimate(); if (!s.ok) toast('現有部隊可能打不贏，先多練兵'); else if (!s.full) toast('兵力不夠搬空，能搬多少算多少'); },
+    kind(k) { kind = k; panel.warn = null; drawPanel(true); }, stay() { panel.warn = null; drawPanel(); }, suggest() { const s = suggest(target); for (const u of E.UIDS) if ($('sd-' + u)) $('sd-' + u).value = s.g[u] || ''; estimate(); if (!s.ok) toast('現有部隊可能打不贏，先多練兵'); else if (!s.full) toast('兵力不夠搬空，能搬多少算多少'); },
     arm() { panel.arm = target; drawPanel(); }, disarm() { panel.arm = null; drawPanel(); }, async launch() { if (!await send({ type: 'nuke', to: target, sure: 1 })) return; show(null); }, async strike(id) { if (await send({ type: 'nuke', at: +id === +id ? +id : id })) scene = 'map'; },
     turn(id) { const g = picked(); panel.sure = id; drawPanel(); for (const u in g) if ($('sd-' + u)) $('sd-' + u).value = g[u]; estimate(); }, spare() { panel.sure = null; drawPanel(); },
     async join(q) { if (await send({ type: 'join', no: q === 'no' ? 1 : 0 }) && q !== 'no') show({ t: 'club' }); else drawPanel(); }, quit(q) { panel.quit = q !== 'no'; drawPanel(); }, async quitClub() { await send({ type: 'quit' }); if (panel) panel.quit = false; drawPanel(); },
@@ -735,7 +737,11 @@
     },
     async takeSave(which) { const f = fork; if (!f) return; fork = null; if (which === 'cloud') { acct.saw(f.at, f.w.saved || f.w.now); adopt(f.w); toast('已換成雲端的進度'); return; } acct.saw(f.at, 0); if (!W) play(saved); show(null); await DO.pushNow(); },
     cut() { show({ t: 'report', box: 'rank', by: 'cut' }); }, calmdown() { $('siren').hidden = true; }, flee() { $('siren').hidden = true; DO.open('center'); $('body').querySelector('[data-do="fly"]')?.scrollIntoView({ block: 'center' }); },
-    async send() { document.activeElement?.blur(); if (await send({ type: 'send', to: target, kind, units: picked(), sure: panel && panel.sure === target ? 1 : 0 })) show(null); },
+    async send() {
+      document.activeElement?.blur(); const t = V.map.find(o => o.id === target);
+      if (warded(t) && !t.kin && panel.warn !== target && E.count(picked())) { panel.warn = target; drawPanel(); $('body').querySelector('.two')?.scrollIntoView({ block: 'nearest' }); return; } // 保護期內先提醒，再按一次才出發
+      if (await send({ type: 'send', to: target, kind, units: picked(), sure: panel && panel.sure === target ? 1 : 0 })) show(null);
+    },
     quest() {
       if (!V.quest) return; if (V.quest.done) return send({ type: 'quest' }); const g = V.quest.go;
       if (g === 'cars') return DO.tab('cars'); if (g === 'tree') { const c = E.N / 2, n = V.v.n.filter(o => o.k === 'tree').sort((a, b) => Math.hypot(a.x - c, a.y - c) - Math.hypot(b.x - c, b.y - c))[0]; return n && DO.see(n.i); }

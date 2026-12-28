@@ -87,6 +87,7 @@ h3{font-size:19px;margin:20px 0 8px}
 .fix{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;align-items:end;margin:8px 0 14px}#jobs .burn{background:#b3391d;color:#fff;font-weight:700}
 .eff{margin:12px 0;padding:10px 12px;background:var(--tint);border-radius:6px;font-weight:500;display:flex;flex-wrap:wrap;gap:2px 14px}
 .eff b{color:var(--teal);font-weight:900}
+.eff.ward{background:#f3d3c4;border-left:5px solid #a01c14}.eff.ward>b{flex:1 0 100%;color:#a01c14;font-size:18px}
 .cost{display:flex;flex-wrap:wrap;gap:4px 12px;margin:10px 0;font-variant-numeric:tabular-nums;font-weight:500}
 .cost span{display:inline-flex;align-items:center;gap:3px}.cost svg{width:20px;height:20px}.cost .lack{color:#a01c14;font-weight:900}
 .go{display:block;width:100%;min-height:50px;border-radius:6px;border:2px solid #0003;background:var(--red);color:#fff;font-weight:700;font-size:17px;box-shadow:0 3px 0 var(--deep);padding:8px 14px}
