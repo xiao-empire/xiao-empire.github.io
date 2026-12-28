@@ -930,11 +930,11 @@
     for (let i = 0; i < 10; i++) { const a = seed + i * 2.4, r = s * (8 + i % 4 * 5), h = s * (10 + i % 5 * 7) * k + k * 14; g.globalAlpha = Math.sin(k * Math.PI) * .95; g.fillStyle = i % 3 ? '#ffe08a' : '#fff6d8'; g.fillRect(x + Math.cos(a) * r, y + Math.sin(a) * r * .5 - h, 2.6, 2.6); }
     for (let i = 0; i < 6; i++) { const a = i * 1.05 + seed; g.globalAlpha = (1 - k) * .35; A.oval(g, x + Math.cos(a) * s * (12 + k * 14), y + s * 6 + Math.sin(a) * s * (6 + k * 7), 4 + k * 8, 3 + k * 5, '#cbbd98'); } g.restore();
   }
-  /* 主堡著火：先煙後火，n 是受損程度 0 到 1，越大火點越多、火舌越高。火與煙的漸層先畫成小圖，每幀只貼圖 */
+  /* 著火：主堡受損時全城建築一起燒。先煙後火，n 是受損程度 0 到 1，越大火點越多、火舌越高。火與煙的漸層先畫成小圖，每幀只貼圖 */
   const puff = (() => { const made = {}; return (k, stops) => made[k] || (made[k] = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), r = q.createRadialGradient(32, 32, 0, 32, 32, 32); stops.forEach(([a, s]) => r.addColorStop(a, s)); q.fillStyle = r; q.fillRect(0, 0, 64, 64); return c; })()); })();
   const SPOTS = [[-20, -34], [26, -46], [-2, -74], [-40, -12], [42, -20], [8, -20], [-10, -98], [18, -88]];
-  function blaze(x, y, n, z, t) {
-    if (n <= 0) return; const T = calm ? 4e3 : t, few = z < .7, spots = SPOTS.slice(0, n < .3 ? 2 : n < .6 ? 4 : 8), size = z * (.62 + n * .7), rise = 24 + n * 26;
+  function blaze(x, y, n, z, t, most = 0, tall = 1) { // most 大於 0 是一般建築：火點較少、畫得較省；tall 是火點的高低，田地貼地燒
+    if (n <= 0) return; const T = calm ? 4e3 : t, few = most > 0 || z < .7, spots = SPOTS.slice(0, Math.min(most || 8, n < .3 ? 2 : n < .6 ? 4 : 8)).map(([a, b]) => [a, b * tall]), size = z * (.62 + n * .7), rise = 24 + n * 26;
     const smokeP = puff('s', [[0, 'rgba(38,34,31,.62)'], [.55, 'rgba(52,47,43,.28)'], [1, 'rgba(60,55,50,0)']]), red = puff('r', [[0, 'rgba(255,120,24,.85)'], [.45, 'rgba(214,52,8,.42)'], [1, 'rgba(120,16,0,0)']]), hot = puff('h', [[0, 'rgba(255,250,214,1)'], [.3, 'rgba(255,206,84,.85)'], [.7, 'rgba(255,120,20,.25)'], [1, 'rgba(255,90,0,0)']]);
     const dab = (im, px, py, w, h, a) => { g.globalAlpha = a; g.drawImage(im, px - w / 2, py - h / 2, w, h); };
     g.save();
@@ -944,6 +944,8 @@
     if (!few) for (let i = 0; i < 4 + n * 14; i++) { const k = (T / 1700 + i * .137) % 1, [sx, sy] = spots[i % spots.length]; g.globalAlpha = 1 - k; g.fillStyle = '#ffc45a'; g.fillRect(x + sx + Math.sin(k * 7 + i) * 12, y + sy - k * (50 + n * 50), 1.7, 1.7); }
     g.restore();
   }
+  /** 一般建築的火，大小跟著占地，時間錯開才不會整齊劃一 */
+  const burn = (b, s, p, t) => { if (V && V.hp < E.KEEP && b.k !== 'center') blaze(p[0], p[1], 1 - V.hp / E.KEEP, [0, .42, .6, .8][s], t + b.x * 731 + b.y * 397, s > 2 ? 3 : 2, E.soft(b.k) ? .3 : s < 2 ? 2.4 : 1); };
   const troopArt = (u, foe) => { let r = foe ? foe[u] || 1 : ranks[u] || 1; if (foe && !A.has(sPack(u, r))) { A.want(sPack(u, r)).catch(() => {}); r = 1; } return u + r; };
   let lastT = 0;
   function drawTown(t) {
@@ -958,9 +960,11 @@
           if (f <= .01) A.blit(g, A.site(d.s), ...p);
           else if (pic) { const prev = fade < 1 && (k > 1 ? A.stage(s, k - 1) : A.site(d.s)); if (prev) { A.blit(g, prev, ...p); g.globalAlpha = fade; } A.blit(g, pic, ...p); g.globalAlpha = 1; } // 地基、牆、半個屋頂，換階段時淡入
           else { A.blit(g, A.site(d.s), ...p); g.save(); g.beginPath(); g.rect(p[0] - 80, p[1] + base + 6 - H, 165, H + 40); g.clip(); A.blit(g, s, ...p); g.restore(); if (d.s > 1 && !E.soft(b.k)) A.blit(g, A.scaffold(d.s), ...p); } // 階段圖還在下載
+          if (f > .3) burn(b, d.s, p, t); // 還只有地基的沒東西可燒
           if (d.s > 1 || n) top.push(() => mini(p[0], p[1] + Math.min(-d.s * 15 - 12, pic ? ATLAS.f[pic][6] - 7 : 0), f, n ? '#d9ad4f' : '#e84a2c')); return; }
         if (pop) { const e = Math.sin(bl.k * Math.PI) * .13; g.save(); g.translate(p[0], p[1] + d.s * 10); g.scale(1 - e * .4, 1 + e); g.translate(-p[0], -p[1] - d.s * 10); A.blit(g, s, ...p); g.restore(); top.push(() => shine(p[0], p[1], d.s, bl.k, b.x * 7 + b.y)); } else A.blit(g, s, ...p);
         if (b.k === 'pasture') for (let i = 0; i < 4; i++) { const a = i * 2.3 + b.x, s2 = calm ? 0 : Math.sin(t / 4200 + a), o = tp(b.x + 1.1 + i % 2 * .9 + s2 * .4, b.y + 1.5 + i * .33); A.sheep(g, o[0], o[1], .8, { flip: Math.cos(t / 4200 + a) < 0, eat: i % 2 === 0 }); }
+        burn(b, d.s, p, t);
         if (V && b.k === 'center' && V.hp < E.KEEP) { blaze(p[0], p[1], 1 - V.hp / E.KEEP, 1, t); top.push(() => mini(p[0], p[1] + ATLAS.f['center@' + V.v.age][6] - 8, V.hp / E.KEEP, hpColor(V.hp))); }
         if (b.k === 'smith' && !calm) smoke(p[0] + 33, p[1] - 80, t, 0);
         const st = V && (E.lane(b, 0)[0] || E.lane(b, 2)[0]); if (st) top.push(() => mini(p[0], p[1] - d.s * 18 - 16, (now() - st.s) / st.ms, '#6fe0c8'));

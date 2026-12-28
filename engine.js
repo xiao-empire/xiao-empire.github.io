@@ -246,7 +246,7 @@
   };
   // 現代與核武時代的研究打六折，後期才研究得完大半（表格寫的是原價）
   const LATE = .6; for (const k in TECH) if (TECH[k].age > 4) TECH[k].cost = TECH[k].cost.map(n => Math.round(n * LATE / 10) * 10);
-  // 研究時間看時代，單位為小時。這是電腦村莊的時間，真人玩家不會整天在線上，所以快 QUICK 倍
+  // 研究時間看時代，單位為小時。實際都快 QUICK 倍，玩家、電腦、領主一樣
   const STUDY = [0, .5, 4, 11, 16, 16, 16]; for (const k in TECH) TECH[k].time = STUDY[TECH[k].slow || TECH[k].age] * HOUR; // slow：提早一個時代開放的研究，時間仍照原本的時代
   const RISE = 30, ageTime = n => AGE[n].time / RISE; // 真人玩家升級時代快 RISE 倍，最長一次剛好一小時；AGE.time 是電腦村莊的時間
   const QUICK = 8, EARLY = 2, quickOf = t => QUICK * (TECH[t].age < 3 ? EARLY : 1), studyTime = (v, t) => TECH[t].time / quickOf(t) / (1 + fx(v, 'study')); // 前兩個時代開放的研究再快 EARLY 倍
@@ -369,7 +369,9 @@
   const popFull = v => popCap(v) >= popWith(v, maxOf(v, 'house'));
   const maxOf = (v, k) => k === 'house' ? Math.min(BUILD.house.max, 5 * v.age) : BUILD[k].max || Infinity;
   const atMax = (v, k) => v.b.filter(b => b.k === k).length >= maxOf(v, k);
-  const cap = v => v.npc ? Math.round(110 * Math.pow(1.45, v.tier - 1)) : Math.round((2000 + 300 * Math.min(BUILD.store.max, own(v, 'store'))) * (1 + fx(v, 'cap')));
+  // 電腦村莊的上限跟玩家同一條算式，規模 1 到 5 視同蓋了 0 到 4 座倉庫。領主的資源會免費補滿，上限維持原本的小倉，免得被反覆搶
+  const chest = v => Math.round(110 * Math.pow(1.45, v.tier - 1));
+  const cap = v => v.lord ? chest(v) : Math.round((2000 + 300 * Math.min(BUILD.store.max, v.npc ? v.tier - 1 : own(v, 'store'))) * (1 + fx(v, 'cap')));
   const hidden = v => v.npc ? 6 * v.tier : Math.round((20 + 60 * own(v, 'cellar')) * (1 + fx(v, 'hide')));
   const rate = v => clamp(0.55 + 0.1 * own(v, 'market'), 0, 0.85) + fx(v, 'rate');
   /** 每種資源目前有幾名村民 */
@@ -573,7 +575,7 @@
   /** 晉級一次就更強：電腦升一級規模，領主守軍往第 9 位領主靠近但永遠少一點。上限在 fit 與 lordMen */
   function rise(w, v) {
     v.rise = (v.rise || 0) + 1; v.hp = KEEP; if (v.lord) { const top = Object.values(w.v).find(o => o.lord === LORDS.length); if (top && top !== v) v.lid = lordMen(top) - 1; const n = lordMen(v) - count(v.u); if (n > 0) recruit(v, n); return dirty(v); }
-    v.tier = Math.min(5, v.tier + 1); delete v.brim; const n = menMax(v) - soldiers(w, v); if (n > 0) recruit(v, n); for (const r of RES) v.r[r] = Math.max(v.r[r], cap(v) * .6); fit(w, v); dirty(v);
+    v.tier = Math.min(5, v.tier + 1); delete v.brim; const n = menMax(v) - soldiers(w, v); if (n > 0) recruit(v, n); for (const r of RES) v.r[r] = Math.max(v.r[r], chest(v) * .6); fit(w, v); dirty(v);
   }
   /** 下一圈開放。mercy：更新前的舊進度，真人不淘汰 */
   function climb(w, t, mercy) {
@@ -740,7 +742,7 @@
     const s = spot || freeSpot(w, 1.5); if (!s) return null;
     const id = 'v' + w.id++, pid = 'n' + i, name = npcName(i);
     const v = w.v[id] = { id, x: s.x, y: s.y, owner: pid, name, npc: 1, tier, at: w.now, r: stock(0), u: {}, grow: 0, mood: mood(w), folk: 0, age: 1, tech: {}, lab: [], seen: w.now };
-    for (const r of RES) v.r[r] = cap(v) * (.35 + rnd(w) * .5);
+    for (const r of RES) v.r[r] = chest(v) * (.35 + rnd(w) * .5);
     v.folk = Math.ceil(folkMax(v) * .6); fill(v, menMax(v) * (.6 + rnd(w) * .4));
     w.p[pid] = { id: pid, name, npc: true, v: id, prot: 0, next: w.now + (2 + rnd(w) * 5) * 60000 / w.speed, stat: newStat() };
     return v;
@@ -791,13 +793,13 @@
   }
 
   /* ---------- 世界時間推進 ---------- */
-  /* 電腦村莊與領主的農民：上限看規模，用糧草培育（費用跟玩家一樣），缺什麼就多派人採什麼，滿倉就停；部隊也要吃糧 */
+  /* 電腦村莊與領主的農民：上限看規模，用糧草培育（費用跟玩家一樣），缺什麼就多派人採什麼，越見底的越先補（倉庫大了，光看離滿倉多遠會餓肚子），滿倉就停；部隊也要吃糧 */
   const RAISE = 30, NEAR = 3; // RAISE：每幾分鐘養大一名；NEAR：平均離交貨點幾格
   const folkMax = v => v.lord ? Math.max(20, Math.min(38, ROOM[6] - popIn(v.u))) : headsOf(v) - menMax(v);
   const crop = v => v.folk * RES.reduce((n, r) => n + gather(v, r, NEAR, v.folk) * (r === 'wool' ? 1 + MILK : 1), 0) / 4;
   function farm(w, v, dt) {
     const top = cap(v), most = folkMax(v); v.folk = Math.min(v.folk, most);
-    v.r.grain = Math.max(0, v.r.grain - soldiers(w, v) * UPKEEP * dt); const lack = RES.map(r => Math.max(0, top - v.r[r])), want = lack.map(n => n * n), all = total(want), got = crop(v) * dt * glowing(v, v.at - 1);
+    v.r.grain = Math.max(0, v.r.grain - soldiers(w, v) * UPKEEP * dt); const lack = RES.map(r => Math.max(0, top - v.r[r])), want = v.lord ? lack.map(n => n * n) : lack.map((n, i) => (n / (v.r[RES[i]] + chest(v) * .3)) ** 2), all = total(want), got = crop(v) * dt * glowing(v, v.at - 1);
     if (all > 0) RES.forEach((r, i) => { v.r[r] += Math.min(lack[i], got * want[i] / all * bonus(r)); });
     v.kid = Math.min(most - v.folk, (v.kid || 0) + dt / w.speed / RAISE); while (v.kid >= 1 && canPay(v, VILLAGER.cost)) { pay(v, VILLAGER.cost, -1); v.folk++; v.kid--; }
   }
@@ -1012,8 +1014,8 @@
 
   /* ---------- 戰鬥 ---------- */
   // 一般電腦村莊跟玩家用同一套研究加成；領主沒有研究，攻擊隨天數增加
-  const atkMul = v => !v ? 1 : v.lord ? 1 + (v.war || 0) : (1 + fx(v, 'atk')) * (1 + .06 * (v.age - 1));
-  const defMul = v => v.lord ? 1 : (1 + fx(v, 'def') + (v.grit || 0)) * (1 + .06 * (v.age - 1));
+  const atkMul = v => !v ? 1 : v.lord ? (1 + (v.war || 0)) * (1 + fx(v, 'atk')) : (1 + fx(v, 'atk')) * (1 + .06 * (v.age - 1));
+  const defMul = v => v.lord ? 1 + fx(v, 'def') : (1 + fx(v, 'def') + (v.grit || 0)) * (1 + .06 * (v.age - 1));
   /** 兵種專屬加成：步兵 f 開頭、騎兵與戰車 m 開頭 */
   const arm = (v, u, k) => 1 + (UNIT[u].scout ? 0 : fx(v, (UNIT[u].mount ? 'm' : 'f') + k));
   /** 兵種第幾階（外觀用）：每完成一項該兵種的升階研究加一階 */
@@ -1461,10 +1463,10 @@
     const v = w.v[p.v]; settle(w, v, w.now); const out = ACT[a.type](w, p, v, a); autoWork(v); return out;
   }
 
-  /* ---------- 電腦村莊的研究：時代門檻、費用與同時兩項都跟玩家一樣，研究時間是玩家的 QUICK 倍，另外差在勤快程度 ---------- */
+  /* ---------- 電腦村莊的研究：時代門檻、費用與同時兩項都跟玩家一樣，研究時間也一樣，只差在勤快程度 ---------- */
   // TALENT 每列是 [最後走到的時代, 占全體的累計比例]；PACES 是該類村莊花在研究上的時間比例（下限與上下幅度）
   const TALENT = [[6, .06], [5, .14], [4, .38], [3, .8], [2, 1]], PACES = [0, 0, [.14, .12], [.2, .16], [.3, .2], [.42, .05], [.95, .05]];
-  const SPARE = .3; // 研究不動用的存糧比例：剛被搶過的村莊會先停下研究
+  const SPARE = .3; // 研究不動用的存糧，占小倉的比例：剛被搶過的村莊會先停下研究；至少留得起一名農民的錢，窮村才長得大
   const ageOf = v => v.lord ? 4 : v.age;
   /** 決定每個電腦村莊的資質：規模大的、聰明的較有機會是強者，能到最高的核武時代只有 6%（至少一村）。整批補進舊存檔的照同樣比例，零星加入的都是弱小的新村 */
   function talent(w) {
@@ -1482,9 +1484,9 @@
       const m = MOOD[v.mood], x = rnd(w), like = x < m.arms ? WAR : x < m.arms + m.farm ? CROP : null, some = like ? open.filter(k => Object.keys(TECH[k].fx).some(f => like.includes(f))) : []; if (some.length) open = some;
       const k = open[Math.floor(rnd(w) * open.length)]; v.lab.push({ t: k, left: TECH[k].time });
     }
-    for (const q of v.lab.slice()) {
-      const x = q.t === 'age' ? up : TECH[q.t]; let go = Math.min(q.left, dt * (q.t === 'age' ? 1 : 1 + fx(v, 'study')));
-      if (!gift) { const c = x.cost.map(n => n * go / x.time), keep = cap(v) * SPARE, k = RES.reduce((m, r, i) => c[i] > 0 ? Math.min(m, Math.max(0, v.r[r] - keep) / c[i]) : m, 1); go *= k; RES.forEach((r, i) => { v.r[r] = Math.max(0, v.r[r] - c[i] * k); }); }
+    for (const q of v.lab.slice().sort((a, b) => (b.t === 'age') - (a.t === 'age'))) { // 先付升時代的費用，研究變快後才不會把資源吃光、卡在原地
+      const x = q.t === 'age' ? up : TECH[q.t]; let go = Math.min(q.left, dt * (q.t === 'age' ? 1 : quickOf(q.t) * (1 + fx(v, 'study'))));
+      if (!gift) { const c = x.cost.map(n => n * go / x.time), keep = Math.max(chest(v) * SPARE, ...VILLAGER.cost.map(n => n * 1.3)), k = RES.reduce((m, r, i) => c[i] > 0 ? Math.min(m, Math.max(0, v.r[r] - keep) / c[i]) : m, 1); go *= k; RES.forEach((r, i) => { v.r[r] = Math.max(0, v.r[r] - c[i] * k); }); }
       q.left -= go; if (q.left > 1e-6) continue; v.lab.splice(v.lab.indexOf(q), 1); if (q.t === 'age') { v.age++; first(w, v); } else { v.tech[q.t] = 1; sums.delete(v); }
     }
   }
@@ -1498,7 +1500,7 @@
   /* ---------- 電腦村莊：2 級以上會出來車別人，3 級以上會打玩家 ---------- */
   function think(w, p, t) {
     const v = w.v[p.v]; p.next = t + (4 + rnd(w) * 5) * 60000 / w.speed; settle(w, v, t);
-    if (v.lord) v.war = Math.min(1, (t - w.epic) / hours(w, 24 * 33)); else research(w, v, t); // 領主的武備逐日精良，33 天後攻擊加倍
+    if (v.lord) { v.war = Math.min(1, (t - w.epic) / hours(w, 24 * 33)); if (!v.lab) Object.assign(v, { age: 4, top: 4, tech: {}, lab: [], zeal: PACES[6][0], seen: t }); } research(w, v, t); // 領主停在王國時代，跟玩家一樣從第一項開始研究，舊存檔從更新後開始；另外武備逐日精良，33 天後攻擊加倍
     if (!v.lord && v.tier < 5 && (v.ups || 0) < 2 && t > w.epic + hours(w, 180 * ((v.ups || 0) + 1))) { v.tier++; v.ups = (v.ups || 0) + 1; } // 電腦村莊每 7 天半壯大一級，最多兩級
     if (!v.lord && hpOf(v) < KEEP && t >= (p.mend || 0)) { const c = fixCost(v, 25); if (canPay(v, c)) { pay(v, c, -1); v.hp = Math.min(KEEP, hpOf(v) + 25); p.mend = t + hours(w, MEND); } } // 電腦也要花自己的資源修主堡
     const grudge = p.grudge && w.p[p.grudge] ? w.p[p.grudge] : null; p.grudge = null; rogue(w, p, v, t, grudge);
@@ -1545,5 +1547,5 @@
   }
   /** 某一圈在真實的第幾天開放 */
   const openDay = ring => Math.floor((OPEN[ring] - 1) / FAST) + 1;
-  return { BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, lane, has, dist, count, total, tech, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, act, view, cleanName };
+  return { BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, lane, has, dist, count, total, tech, cap, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, act, view, cleanName };
 });
