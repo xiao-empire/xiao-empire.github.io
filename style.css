@@ -251,3 +251,4 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 @media(min-width:900px){#tutor{left:12px;right:auto;margin:0;width:440px}.guide #sheet{max-height:calc(100% - 185px)}.guide #sheet.tall{top:100px}}
 @media(prefers-reduced-motion:reduce){#hud #ring,.hey{animation:none!important}}
 .guide .nd{scroll-margin:70px 0 135px}
+.msg.post b:not(:first-child){margin-top:14px}.chat h3{margin:6px 0 0}

@@ -492,19 +492,20 @@
     return `<p class="sub">你在 ${rows.length} 村中第 ${rows.findIndex(r => r.me) + 1} 名</p>${seg}${rows.map((r, i) => `<button class="row ${r.me ? 'me' : ''}" data-do="goto:${r.vid}"><span>${i + 1}　${named(r.name, r.vid)}${r.npc ? ' <span class="tag">電腦</span>' : ''}<br><span class="st">${E.AGES[r.age]}</span></span><span class="n">${fmt(r[by])}</span></button>`).join('')}`;
   }
   /* ---- 信件 ---- */
-  /* 更新公告（updates.js）：看到第幾封記在存檔裡，換裝置不會重複提醒；新開的局從最新一封算起 */
-  const readTo = () => W ? W.post || 0 : +store.get('cheyang-post') || 0, newest = () => UPDATES.reduce((n, u) => Math.max(n, u.id), 0), notices = () => UPDATES.filter(u => u.id > readTo()).length;
-  function noticed() { if (!notices()) return; if (W) { W.post = newest(); save(); } else store.set('cheyang-post', newest()); }
+  /* 更新公告（updates.js）：同一天（台灣時間）的更新合成一封，看過當天的信以後，同一天再加的內容不會又跳未讀。看到第幾筆記在存檔裡，換裝置不會重複提醒；新開的局從最新一筆算起 */
+  const dayOf = u => u.at.slice(0, 10), daily = () => { const m = new Map(); for (const u of UPDATES) m.set(dayOf(u), [...(m.get(dayOf(u)) || []), u]); return [...m].reverse(); };
+  const readTo = () => W ? W.post || 0 : +store.get('cheyang-post') || 0, newest = () => UPDATES.reduce((n, u) => Math.max(n, u.id), 0), notices = () => { const seen = UPDATES.filter(u => u.id <= readTo()).pop(), d = seen ? dayOf(seen) : ''; return daily().filter(([k]) => k > d).length; };
+  function noticed() { if (readTo() >= newest()) return; if (W) { W.post = newest(); save(); } else store.set('cheyang-post', newest()); }
   const unread = () => Object.values(V.mail).reduce((n, l) => n + l.filter(m => m.fresh).length, 0) + notices();
   const sentAt = m => { const t = m.at || m.t - skew, d = Date.now() - t; return d < 6e4 ? '剛剛' : d < 36e5 ? Math.floor(d / 6e4) + ' 分鐘前' : new Date(t).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }); };
   function mailHTML() {
     const rows = Object.entries(V.mail).map(([id, l]) => ({ o: V.map.find(o => o.id === id), l })).filter(q => q.o && q.l.length).sort((a, b) => b.l[b.l.length - 1].id - a.l[a.l.length - 1].id), had = new Set(rows.map(q => q.o.id));
     const line = (o, sub, n, on) => `<button class="row${on ? ' new' : ''}" data-do="chat:${o.id}"><span class="ml"><b>${esc(o.name)}</b> ${face(o)} ${xy([o.x, o.y])}<br><span class="st">${sub}</span></span>${n}</button>`;
-    const u = UPDATES[UPDATES.length - 1], k = notices(), post = u ? `<button class="row${k ? ' new' : ''}" data-do="notice"><span class="ml"><b>更新公告</b> <span class="tag">官方</span><br><span class="st">${esc(u.title)}</span></span><span class="n st">${k ? `<em class="dot">未讀 ${k}</em>` : sentAt({ at: Date.parse(u.at) })}</span></button>` : '';
+    const day = daily()[0], u = day && day[1][day[1].length - 1], k = notices(), post = u ? `<button class="row${k ? ' new' : ''}" data-do="notice"><span class="ml"><b>更新公告</b> <span class="tag">官方</span><br><span class="st">${esc(u.title)}${day[1].length > 1 ? `，共 ${day[1].length} 項更新` : ''}</span></span><span class="n st">${k ? `<em class="dot">未讀 ${k}</em>` : sentAt({ at: Date.parse(u.at) })}</span></button>` : '';
     return post + (rows.map(({ o, l }) => { const m = l[l.length - 1], n = l.filter(q => q.fresh).length; return line(o, (m.me ? '你：' : '') + esc(m.x), `<span class="n st">${n ? `<em class="dot">未讀 ${n}</em>` : sentAt(m)}</span>`, n); }).join('') || '<p class="sub">還沒有信。</p>')
       + `<h3>寫信給</h3>${V.map.filter(o => !o.camp && !o.me && !o.shut && !had.has(o.id)).sort((a, b) => E.dist(V.v, a) - E.dist(V.v, b)).map(o => line(o, `${E.AGES[o.age]}，${E.dist(V.v, o).toFixed(1)} 格`, '')).join('')}`;
   }
-  const noticeHTML = () => `<div class="who"><h2>更新公告</h2><p class="sub">每次更新改了什麼，都寫在這裡</p></div><div class="chat">${[...UPDATES].reverse().map(u => `<div class="msg post"><p><b>${esc(u.title)}</b>${u.x.map(t => `<span>${esc(t)}</span>`).join('')}</p><small>${sentAt({ at: Date.parse(u.at) })}</small></div>`).join('')}</div>`;
+  const noticeHTML = () => `<div class="who"><h2>更新公告</h2><p class="sub">每天最多一封，寫著當天改了什麼</p></div><div class="chat">${daily().map(([d, l]) => `<h3>${+d.slice(5, 7)} 月 ${+d.slice(8)} 日的更新</h3><div class="msg post"><p>${l.map(u => `<b>${esc(u.title)}</b>${u.x.map(t => `<span>${esc(t)}</span>`).join('')}`).join('')}</p></div>`).join('')}</div>`;
   function chatHTML(id) {
     if (id === 'post') return noticeHTML();
     const o = V.map.find(o => o.id === id), l = V.mail[id] || []; if (!o) return '<h2>找不到這個村莊</h2>';
