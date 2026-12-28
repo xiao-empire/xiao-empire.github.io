@@ -253,42 +253,47 @@
 
   const own = (v, k) => v.b.filter(b => b.k === k && !b.w).length;
   /* 新手任務：做完就不再出現，之後只有升級時代會發獎勵（AGE 的 gift）。
-     有 gift 的才算任務；沒有 gift 的是帶玩步驟，只有新開局的玩家在拓荒時代會看到（p.guide），一步一步帶到村鎮時代。
+     有 gift 的才算任務；沒有 gift 的是帶玩步驟，只有新開局的玩家會看到（p.guide），一步一步帶到按下升級時代。
+     war 是戰鬥任務，介面只在玩家點了「攻擊」以後才顯示；see 是介面講解，內容在 ui.js 的 TOUR。
      age 是要到哪個時代才出現；go 是介面要指給玩家看的地方，tip 是教學時的說明 */
   const YOUNG = 2, begun = (v, k, n = 1) => v.b.filter(b => b.k === k).length >= n, asked = (v, t) => tech(v, t) || inQueue(v, t) || waiting(v).includes(t), born = v => v.p.length + v.b.reduce((n, b) => n + (b.q || []).filter(q => q.t === 'villager').length, 0);
   const QUESTS = [
+    { text: '認識上方的資訊', go: 'see:top', ok: () => false },
     { text: '點樹木，派 2 名村民伐木', go: 'node:tree', tip: '木材用來蓋房子。點發亮的樹，再按「派 1 人」，派兩次。', ok: v => crew(v).wood >= 2, gift: [36, 0, 0, 30] },
     { text: '在空地蓋一座農舍', go: 'place:house', tip: '一座農舍多 5 個人口。位置已經幫你選好，按「開工」就行。', wait: 'house', ok: v => own(v, 'house') >= 1, gift: [30, 0, 0, 60] },
+    { text: '讓新村民出生後去伐木', go: 'rally:wood', tip: '在領主廳先選好，之後培育的人一出生就自己去工作，不會站著等。', ok: v => v.rally !== '' },
     { text: '在領主廳培育到 8 名村民', go: 'make:villager', tip: '人越多，資源來得越快。培育村民要花糧草。', ok: v => born(v) >= 8, gift: [90, 0, 36, 36] },
-    { text: '研究藤編背簍', go: 'tech:pack1', tip: '研究要花時間，早點開始比較快。做完 5 項研究才能升級時代。', ok: v => asked(v, 'pack1') },
+    { text: '研究藤編背簍', go: 'tech:pack1', tip: '研究會讓城鎮變強。做完 5 項研究才能升級時代。', ok: v => asked(v, 'pack1') },
+    { text: '領新手獎勵，直接完成研究', go: 'tech:pack1', rush: 1, tip: '研究平常要等時間到。教學中的研究都送你直接完成，不用等。', ok: v => tech(v, 'pack1') },
     { text: '幫兵營動工', go: 'place:barracks', tip: '兵營是升級時代的必要建築，也能訓練士兵。', ok: v => begun(v, 'barracks') },
     { text: '派 2 名村民剪羊毛', go: 'node:flock', tip: '研究和升級時代都要羊毛。點羊群，派兩個人過去。', ok: v => crew(v).wool >= 2 },
     { text: '在樹林旁蓋伐木場', go: 'place:lumber', tip: '村民就近交木材，少走路就採得快。', ok: v => begun(v, 'lumber') },
     { text: '在莓果旁蓋磨坊', go: 'place:mill', tip: '磨坊是糧草的交付點，蓋在莓果叢旁最省路。', ok: v => begun(v, 'mill') },
     { text: '蓋兵營', go: 'place:barracks', tip: '村民正在蓋兵營，完工就能用。', wait: 'barracks', ok: v => own(v, 'barracks') >= 1, gift: [48, 0, 72, 132] },
     { text: '在兵營研究操典', go: 'tech:drill1', tip: '每座建築都有自己的研究。', ok: v => asked(v, 'drill1') },
+    { text: '領新手獎勵，直接完成操典', go: 'tech:drill1', rush: 1, tip: '按一下就完成，不用等。', ok: v => tech(v, 'drill1') },
     { text: '再研究麻布背袋', go: 'tech:sack', tip: '同時能做 2 項研究，再多的會自動排隊。', ok: v => asked(v, 'sack') },
-    { text: '領新手獎勵，直接完成研究', go: 'tech:sack', rush: 1, tip: '研究平常要等時間到。這次送你直接完成，不用等。', ok: v => tech(v, 'sack') },
-    { text: '在伐木場研究雙刃斧', go: 'tech:axe1', tip: '伐木會變快。資源先付，前面的做完就自動開始。', wait: 'lumber', ok: v => asked(v, 'axe1') },
+    { text: '領新手獎勵，直接完成麻布背袋', go: 'tech:sack', rush: 1, tip: '按一下就完成，不用等。', ok: v => tech(v, 'sack') },
+    { text: '在伐木場研究雙刃斧', go: 'tech:axe1', tip: '伐木會變快。', wait: 'lumber', ok: v => asked(v, 'axe1') },
+    { text: '領新手獎勵，直接完成雙刃斧', go: 'tech:axe1', rush: 1, tip: '按一下就完成，不用等。', ok: v => tech(v, 'axe1') },
     { text: '在磨坊研究馬軛犁', go: 'tech:plow1', tip: '這是第 5 項，夠升級時代了。', wait: 'mill', ok: v => asked(v, 'plow1') },
-    { text: '等研究時蓋一塊農田', go: 'place:farm', tip: '莓果會採完，農田的糧草永遠採不完。', ok: v => begun(v, 'farm') },
-    { text: '派 2 名村民採石', go: 'node:rock', tip: '下個時代的鐵匠鋪和箭塔都要用石料。', ok: v => crew(v).stone >= 2 },
-    { text: '再派 2 名村民伐木', go: 'node:tree', tip: '剛才伐木的人去幫忙蓋房子了。每種資源都要留人採。', ok: v => crew(v).wood >= 2 },
-    { text: '等 5 項研究完成', go: 'wait:tech', tip: '等一下就好，村民會自己工作。', ok: v => known(v) >= AGE[2].tech },
-    { text: '升級到村鎮時代', go: 'make:age', tip: '兵營和 5 項研究都有了，到領主廳升級。', ok: v => v.age > 1 || inQueue(v, 'age') },
-    { text: '升級時再蓋一座農舍', go: 'place:house', tip: '士兵也佔人口，先把位子準備好。', wait: 'house', ok: v => own(v, 'house') >= 2 },
-    { text: '訓練 5 名民兵劍士', go: 'make:sword', tip: '進入村鎮時代就開放打架，先把兵練好。', ok: (v, p) => p.stat.trained >= 5, gift: [60, 30, 30, 60] },
-    { text: '等城鎮升級完成', go: 'wait:age', tip: '升級完成後，所有功能都會打開。', ok: v => v.age > 1 },
-    { text: '到地圖搶一次附近的肥羊', go: 'map', age: YOUNG, ok: (v, p) => p.stat.raids >= 1, gift: [60, 60, 60, 60] },
-    { text: '再搶 2 次，近的搶光就打遠的', go: 'cars', age: YOUNG, ok: (v, p) => p.stat.raids >= 3, gift: [90, 60, 90, 90] },
-    { text: '累計搶到 300 資源', go: 'cars', age: YOUNG, ok: (v, p) => p.stat.loot >= 300, gift: [120, 60, 120, 180] },
+    { text: '領新手獎勵，直接完成馬軛犁', go: 'tech:plow1', rush: 1, tip: '最後一次。教學結束後，研究就要等時間到。', ok: v => tech(v, 'plow1') },
+    { text: '派 2 名村民採石', go: 'node:rock', tip: '升級時代和之後的鐵匠鋪、箭塔都要用石料。', ok: v => crew(v).stone >= 2 },
+    { text: '認識下方的選單', go: 'see:nav', ok: () => false },
+    { text: '升級到村鎮時代', go: 'make:age', tip: '兵營和 5 項研究都有了，到領主廳升級。按下去教學就結束。', ok: v => v.age > 1 || inQueue(v, 'age') },
+    { text: '訓練 5 名民兵劍士', go: 'make:sword', war: 1, ok: (v, p) => p.stat.trained >= 5, gift: [60, 30, 30, 60] },
+    { text: '到地圖搶一次附近的肥羊', go: 'map', war: 1, age: YOUNG, ok: (v, p) => p.stat.raids >= 1, gift: [60, 60, 60, 60] },
+    { text: '再搶 2 次，近的搶光就打遠的', go: 'cars', war: 1, age: YOUNG, ok: (v, p) => p.stat.raids >= 3, gift: [90, 60, 90, 90] },
+    { text: '累計搶到 300 資源', go: 'cars', war: 1, age: YOUNG, ok: (v, p) => p.stat.loot >= 300, gift: [120, 60, 120, 180] },
   ];
-  const PAID = QUESTS.filter(q => q.gift), LESSON = QUESTS.filter(q => !q.age);
-  /** 現在這一項任務。帶玩步驟只給教學中的玩家，升到村鎮時代教學就結束 */
-  function task(v, p) { if (p.guide && v.age >= YOUNG) p.guide = 0; while (QUESTS[p.quest] && !p.guide && !QUESTS[p.quest].gift) p.quest++; return QUESTS[p.quest]; }
+  const PAID = QUESTS.filter(q => q.gift), LESSON = QUESTS.filter(q => !q.war);
+  /** 12-29 教學改版前的任務編號，換到現在的位置 */
+  const MOVED = [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 20, 20, 21, 21, 22, 23, 23, 24, 24, 25, 26];
+  /** 現在這一項任務。帶玩步驟只給教學中的玩家，按下升級時代教學就結束 */
+  function task(v, p) { if (p.guide && (v.age >= YOUNG || inQueue(v, 'age'))) p.guide = 0; while (QUESTS[p.quest] && !p.guide && !QUESTS[p.quest].gift) p.quest++; return QUESTS[p.quest]; }
   function questOf(v, p) {
-    const q = task(v, p); if (!q) return null; if (q.age > v.age) return { n: PAID.indexOf(q) + 1, of: PAID.length, text: `升級到${AGES[q.age]}，就能出兵搶肥羊`, go: 'make:age', done: false };
-    const l = p.guide ? LESSON : PAID; return { n: l.indexOf(q) + 1, of: l.length, text: q.text, go: q.go, gift: q.gift, done: !!q.ok(v, p), ...(p.guide ? { guide: 1, tip: q.tip, wait: q.wait, rush: q.rush } : {}) };
+    const q = task(v, p); if (!q) return null; if (q.age > v.age) return { war: q.war, n: PAID.indexOf(q) + 1, of: PAID.length, text: `升級到${AGES[q.age]}，就能出兵搶肥羊`, go: 'make:age', done: false };
+    const l = p.guide ? LESSON : PAID; return { n: l.indexOf(q) + 1, of: l.length, text: q.text, go: q.go, gift: q.gift, war: q.war, done: !!q.ok(v, p), ...(p.guide ? { guide: 1, tip: q.tip, wait: q.wait, rush: q.rush } : {}) };
   }
   /** 拓荒時代的真人玩家不能打架，也不會被打；升到村鎮時代才開始算保護時間。w.young 可改成別的時代，測試戰鬥規則時設 1 */
   const green = (w, p) => !p.npc && w.v[p.v].age < (w.young || YOUNG), safe = (w, p, t) => p.prot > t || green(w, p);
@@ -766,7 +771,7 @@
   }
   function rename(w) { for (const v of Object.values(w.v)) if (v.tech && !v.tech.dog4 && (v.tech.dog5 || (v.tq || []).includes('dog5') || (v.b || []).some(b => (b.q || []).some(q => q.t === 'dog5')))) v.tech.dog4 = 1; // 獵犬多了一階，先前跳過的補上
     for (const m of w.m) if (m.kind === 'assault' && !m.wave) m.kind = 'raid'; // 強攻已取消，舊存檔還在路上的改成掠奪
-    shrink(w); epic(w); swift(w); brisk(w); hasten(w); hurry(w); uplift(w); crowd(w); widen(w); if (w.p.L1 && !w.p.L9) { addLord(w, 8, { x: 0, y: 0 }); w.ninth = 1; } for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); for (const id in w.p) { const p = w.p[id]; if (p.npc) { if (!w.v[p.v].lord) p.name = w.v[p.v].name = npcName(+id.slice(1)); } else { const v = w.v[p.v]; if (!v.auto) { v.auto = 1; v.rally = ''; } delete v.list; if (v.tq && v.tq.length) follow(w, v); if (!v.lanes) { v.lanes = 1; for (const b of v.b) for (const q of heads(b)) if (q !== b.q[0]) q.s = v.at; } unwall(w, v); untower(w, v); if (!p.paid) { p.paid = p.quest > 11 ? 3 : p.quest > 8 ? 2 : 1; w.gifted = ageGift(w, v); } if (!p.learn) { p.learn = 1; p.quest = [0, 1, 2, 8, 20, 22, 23, 24][p.quest] ?? QUESTS.length; } } } for (const id in w.p) if (w.p[id].won && !Object.values(w.v).some(v => v.liege)) homage(w, w.p[id], w.now); for (const v of Object.values(w.v)) if (v.lord) w.p[v.owner].prot = 0; school(w); rezone(w); atomic(w); enroll(w); for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); return w; }
+    shrink(w); epic(w); swift(w); brisk(w); hasten(w); hurry(w); uplift(w); crowd(w); widen(w); if (w.p.L1 && !w.p.L9) { addLord(w, 8, { x: 0, y: 0 }); w.ninth = 1; } for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); for (const id in w.p) { const p = w.p[id]; if (p.npc) { if (!w.v[p.v].lord) p.name = w.v[p.v].name = npcName(+id.slice(1)); } else { const v = w.v[p.v]; if (!v.auto) { v.auto = 1; v.rally = ''; } delete v.list; if (v.tq && v.tq.length) follow(w, v); if (!v.lanes) { v.lanes = 1; for (const b of v.b) for (const q of heads(b)) if (q !== b.q[0]) q.s = v.at; } unwall(w, v); untower(w, v); if (!p.paid) { p.paid = p.quest > 11 ? 3 : p.quest > 8 ? 2 : 1; w.gifted = ageGift(w, v); } if (!p.learn) { p.learn = 1; p.quest = [0, 1, 2, 8, 20, 22, 23, 24][p.quest] ?? 25; } if (p.learn < 2) { p.learn = 2; p.quest = MOVED[p.quest] ?? QUESTS.length; } } } for (const id in w.p) if (w.p[id].won && !Object.values(w.v).some(v => v.liege)) homage(w, w.p[id], w.now); for (const v of Object.values(w.v)) if (v.lord) w.p[v.owner].prot = 0; school(w); rezone(w); atomic(w); enroll(w); for (const v of Object.values(w.v)) if (v.npc && v.mood) fit(w, v); return w; }
   function addNpc(w, i, tier, spot) {
     const s = spot || freeSpot(w, 1.5); if (!s) return null;
     const id = 'v' + w.id++, pid = 'n' + i, name = npcName(i);
@@ -798,7 +803,7 @@
     const v = w.v[id] = { id, x: s.x, y: s.y, owner: pid, name, at: w.now, ts: Math.floor(rnd(w) * 1e6), id2: 1, age: 1, tech: {}, r: { wood: 80, stone: 40, wool: 40, grain: 100 }, n: [], g: [], b: [], p: [], u: {}, wide: 1, intel: {}, rally: '', auto: 1, lanes: 1 };
     genTown(v); v.b.push({ i: 'b' + v.id2++, k: 'center', x: MID - 1.5 | 0, y: MID - 1.5 | 0, w: 0, q: [] });
     for (let i = 0; i < 4; i++) { const t = i < 2 ? findWork(v, 'grain') : null; v.p.push({ i: v.id2++, j: t ? t.i : '', was: '', res: t ? 'grain' : '', ...(t ? {} : { n: 1 }) }); }
-    w.p[pid] = { id: pid, name, npc: false, v: id, prot: w.now + w.prot, quest: 0, guide: 1, learn: 1, paid: 1, hit: 0, flags: {}, born: w.now, host: w.now + hours(w, HOST.gap), stat: newStat() }; w.rep[pid] = [];
+    w.p[pid] = { id: pid, name, npc: false, v: id, prot: w.now + w.prot, quest: 0, guide: 1, learn: 2, paid: 1, hit: 0, flags: {}, born: w.now, host: w.now + hours(w, HOST.gap), stat: newStat() }; w.rep[pid] = [];
     const near = Object.values(w.v).filter(o => o.npc && o.tier === 1 && dist(o, v) <= 4.2).length;
     for (let i = near; i < 3; i++) { const q = freeSpot(w, 1, v, 4, rim); if (q) addNpc(w, w.nn++, 1, q); }
     talent(w);
@@ -1469,7 +1474,9 @@
       const q = task(v, p); if (!q || q.age > v.age || !q.ok(v, p)) return no('任務還沒完成'); p.quest++; if (!q.gift) return yes();
       RES.forEach((r, i) => { v.r[r] = Math.max(v.r[r], Math.min(cap(v), v.r[r] + q.gift[i])); }); dirty(v); return yes(p.guide ? `獲得${RES.map((r, i) => q.gift[i] ? ` ${RES_NAME[r]} ${q.gift[i]}` : '').join('')}` : '獎勵已入庫');
     },
-    /** 新手獎勵：教學指定的那一項研究開始後，可以免費直接完成一次 */
+    /** 看完介面講解，換下一步 */
+    told(w, p, v) { const q = task(v, p); if (!q || !p.guide || !q.go.startsWith('see:')) return no('現在沒有講解'); p.quest++; return yes(); },
+    /** 新手獎勵：教學裡的每一項研究開始後，都可以免費直接完成 */
     rush(w, p, v) {
       const q = task(v, p), t = q && p.guide && q.rush ? q.go.split(':')[1] : ''; if (!t || tech(v, t) || !asked(v, t)) return no('現在不能直接完成');
       for (const b of v.b) if (b.q) b.q = b.q.filter(o => o.t !== t); v.tq = waiting(v).filter(k => k !== t); v.tech[t] = 1; dirty(v); follow(w, v); return yes(`${TECH[t].name}研究完成`);

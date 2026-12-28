@@ -584,7 +584,7 @@
     title: () => `<h2>城鎮改名</h2><p class="sub">目前叫${esc(V.v.name)}。改名免費，帳號名稱不會變。</p><label class="f">新的城鎮名稱（最多 12 個字）<input id="nm2" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="nmE" role="alert"></p><button class="go" data-do="titled">確定改名</button><button class="go alt" data-do="setup">取消</button>`,
     skip: () => `<h2>跳過新手教學？</h2><p class="sub">所有按鈕會打開，任務和獎勵都還在。教學跳過後不能再打開。</p><button class="go alt" data-do="setup">取消，繼續教學</button><button class="go" style="margin-top:10px" data-do="skipped">跳過教學</button>`,
     /** 教學結束：說明打開了哪些功能，直接帶去搶第一次 */
-    grad: () => `<h2>歡迎來到${E.AGES[E.YOUNG]}</h2><p>你已經會蓋房子、派村民、做研究和升級時代了。從現在起所有按鈕都能用。</p><h3>新開放</h3><ul class="tip"><li><b>出兵</b>：到地圖搶附近的村莊和狼穴。</li><li><b>新建築</b>：${Object.keys(E.BUILD).filter(k => E.BUILD[k].age === E.YOUNG).map(bName).join('、')}。</li><li><b>保護半天</b>：這段時間沒有人能打你，但你先打別的村莊就會失去保護。</li></ul><button class="go" data-do="first">去搶第一隻肥羊</button><button class="go alt" data-do="close">先逛逛城鎮</button>`,
+    grad: () => `<h2>教學完成</h2><p>城鎮正在升級${V.v.b[0].q.some(q => q.t === 'age') ? `，還要 ${left(doneAt(V.v.b[0], V.v.b[0].q.find(q => q.t === 'age')))}` : ''}。從現在起所有按鈕都能用，想先做什麼都可以。</p><h3>升到${E.AGES[E.YOUNG]}後</h3><ul class="tip"><li><b>出兵</b>：可以搶附近的村莊。想打的時候點下方的「攻擊」，會有任務和獎勵。</li><li><b>新建築</b>：${Object.keys(E.BUILD).filter(k => E.BUILD[k].age === E.YOUNG).map(bName).join('、')}。</li><li><b>保護半天</b>：這段時間沒有人能打你，但你先打別的村莊就會失去保護。</li></ul><button class="go" data-do="close">開始自由玩</button>`,
     setup: () => `<h2>設定</h2>${coaching() ? '<button class="row" data-do="skip"><span><b>跳過新手教學</b><br><span class="st">已經會玩的人可以直接開始</span></span><span class="n st">跳過</span></button>' : ''}${[['how', '遊戲說明', '六個時代的故事，怎麼蓋城鎮和出兵'], ['win', '獲勝條件', '怎樣才算贏'], ['tips', '通關攻略', '怎麼玩比較容易過關']].map(([k, t, s]) => `<button class="row" data-do="help:${k}"><span><b>${t}</b><br><span class="st">${s}</span></span><span class="n st">查看</span></button>`).join('')}<button class="row" data-do="title"><span><b>城鎮名稱</b><br><span class="st">${esc(V.v.name)}</span></span><span class="n st">改名</span></button><div class="row"><span><b>音樂與音效</b></span><div class="seg" style="margin:0;width:130px"><button class="${Music.on ? 'on' : ''}" ${Music.on ? '' : 'data-do="music"'}>開</button><button class="${Music.on ? '' : 'on'}" ${Music.on ? 'data-do="music"' : ''}>關</button></div></div>${acct ? `<button class="row" data-do="acct"><span><b>雲端存檔</b><br><span class="st">${acct.name ? skyState() : '還沒登入，進度只在這台裝置'}</span></span><span class="n st">${acct.name ? esc(acct.name) : '登入'}</span></button>` : ''}<div class="row"><span><b>${online ? '帳號' : '重新開始'}</b><br><span class="st">${online ? '登出後可以換帳號' : '刪除目前的村莊，從第 1 天重來'}</span></span><button class="link" data-do="${online ? 'logout' : 'fresh'}">${online ? '登出' : '重新開始'}</button></div>`,
     /** 說明文字的數字都從規則讀，改數值時不會對不上 */
     help() {
@@ -662,7 +662,7 @@
     if (place && place.move) h = `<div><b>搬移${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span></div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok ? '' : 'disabled'}>${place.ok ? '放這裡' : '放不下'}</button>`;
     else if (place) { const d = E.BUILD[place.k], w = lacks(d.cost); h = `<div><b>${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span>${costHTML(d.cost)}</div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok && !w ? '' : 'disabled'}>${!place.ok ? '不能蓋這' : w ? '資源不足' : '開工'}</button>`; }
     else if (picks.length) h = `<div><b>已選 ${picks.length} 名村民</b><br><span class="st">點樹、礦、羊群、農田或工地下令</span></div><button class="no" data-do="same">同工作</button><button class="no" data-do="stop">完成</button>`;
-    $('jobs').hidden = !!place; b.hidden = !h; if (bar.h !== h) change(b, bar.h = h); q.hidden = !!h || !V.quest || !!V.quest.guide || narrow && !!panel;
+    $('jobs').hidden = !!place; b.hidden = !h; if (bar.h !== h) change(b, bar.h = h); q.hidden = !!h || !V.quest || !!V.quest.guide || !!V.quest.war && scene !== 'map' || narrow && !!panel;
   }
   /** 升級時代的進度條：墊在最上方的時代名稱後面，只在升級期間出現；點下去可看剩餘時間 */
   function rise(up) {
@@ -747,7 +747,7 @@
       if (warded(t) && !t.kin && panel.warn !== target && E.count(picked())) { panel.warn = target; drawPanel(); $('body').querySelector('.two')?.scrollIntoView({ block: 'nearest' }); return; } // 保護期內先提醒，再按一次才出發
       if (await send({ type: 'send', to: target, kind, units: picked(), sure: panel && panel.sure === target ? 1 : 0 })) show(null);
     },
-    async rush() { await send({ type: 'rush' }); }, skip: () => show({ t: 'skip' }), async skipped() { if (await send({ type: 'skip' })) show(null); }, first() { const g = V.quest && V.quest.go; show(null); if (g === 'make:sword') DO.open('barracks'); else DO.sheep(); },
+    async rush() { await send({ type: 'rush' }); }, skip: () => show({ t: 'skip' }), async skipped() { if (await send({ type: 'skip' })) show(null); }, tour() { const l = TOUR[V.quest.go.slice(4)]; if (page < l.length - 1) { page++; coach(); } else if (!claiming) { claiming = true; send({ type: 'told' }).finally(() => { claiming = false; }); } },
     sheep() { const o = V.map.filter(q => q.npc && !q.shut && q.pop < 30 && !q.prot).sort((a, b) => E.dist(a, V.v) - E.dist(b, V.v))[0]; return o ? DO.goto(o.id) : DO.tab('map'); },
     quest() {
       if (!V.quest) return; if (V.quest.done) return send({ type: 'quest' }); const [how, k] = V.quest.go.split(':'), g = { node: 'tree', place: k, make: k === 'sword' ? 'barracks' : 'center' }[how] || how;
@@ -780,13 +780,18 @@
      拓荒時代一步一步帶玩：每一步只有一個發亮的地方能按，其餘按鈕都鎖住。步驟與完成條件在 engine.js 的 QUESTS，這裡只負責指路。
      指引每次都從目前畫面重新推算，所以關掉面板、重新整理或離線回來都能接著做 */
   const coaching = () => !!(V && V.quest && V.quest.guide && !V.out && !fork), FREE = ['setup', 'help', 'acct', 'fork', 'title', 'fresh', 'full', 'dev', 'skip', 'grad'];
-  let aim = null, step = 0, claiming = false, nudged = 0;
+  /** 介面講解：每頁是要圈起來的地方、名稱、說明 */
+  const TOUR = {
+    top: [['#res', '資源', '木材、石料、羊毛、糧草。大字是現有的量，斜線後是倉庫上限，下面是每小時增加多少、有幾人在採。'], ['#pop', '人口', '現在的人數和上限。滿了就蓋農舍，才能再培育村民和士兵。'], ['#age', '時代', '你現在的時代。升級後會開放新建築、新研究和更強的士兵。']],
+    nav: [['#nav [data-do="tab:town"]', '城鎮', '蓋房子、派村民工作，都在這裡。'], ['#nav [data-do="tab:tech"]', '研究', '所有研究都列在這裡，不用一棟一棟找。'], ['#nav [data-do="tab:war"]', '攻擊', '打開地圖，看附近的村莊，出兵搶資源。要等到村鎮時代才能出兵。'], ['#nav [data-do="tab:report"]', '訊息', '戰報、別人寄來的信和遊戲更新都在這裡。'], ['#nav [data-do="tab:club"]', '同盟', '和其他村莊結盟，互相支援。'], ['#gear', '設定', '改城鎮名稱、開關音樂、看遊戲說明和攻略。']],
+  }, touring = () => coaching() && V.quest.go.startsWith('see:');
+  let page = 0, aim = null, step = 0, claiming = false, nudged = 0;
   const near = k => { const c = E.N / 2, d = n => Math.hypot(n.x - c, n.y - c); return V.v.n.filter(n => n.k === k && n.a > 5 && E.busy(V.v, n) < E.NODE[k].w).sort((a, b) => d(a) - d(b))[0]; };
   /** 蓋到一半的建築還要多久，給等待時的倒數 */
   const site = k => { const b = V.v.b.find(o => o.k === k && o.w); if (!b) return null; const n = E.busy(V.v, b); return { b, end: n ? V.v.at + b.w / (E.buildRate(V.v, n) * V.speed) * 1000 : 0 }; };
   /** 現在該按哪裡：css 是畫面上的按鈕，at 是城鎮裡的東西，end 是要等到什麼時候 */
   function guideTo() {
-    const v = V.v, [how, k] = V.quest.go.split(':'), on = i => panel && panel.i === i, tap = b => ({ at: b }), build = s => s.end ? { end: s.end } : { ...(on(s.b.i) ? { css: `[data-do="job:${s.b.i}:1"]` } : tap(s.b)), hire: 1 }; // 工地沒人就先派人去蓋
+    const v = V.v, [how, k] = V.quest.go.split(':'), on = i => panel && panel.i === i, tap = b => ({ at: b }); if (how === 'see') return { css: TOUR[k][page][0] }; if (how === 'rally') return on(v.b[0].i) ? { css: `[data-do="rally:${k}"]` } : tap(v.b[0]); const build = s => s.end ? { end: s.end } : { ...(on(s.b.i) ? { css: `[data-do="job:${s.b.i}:1"]` } : tap(s.b)), hire: 1 }; // 工地沒人就先派人去蓋
     if (how === 'node') { const now = panel && find(panel.i), n = now && now.k === k && E.busy(v, now) < E.NODE[k].w ? now : near(k); return !n ? {} : on(n.i) ? { css: `[data-do="job:${n.i}:1"]` } : tap(n); }
     if (how === 'place') {
       const s = V.quest.wait && site(k); if (s) return build(s);
@@ -796,39 +801,51 @@
       const at = E.TECH[k].at, b = v.b.find(o => o.k === at && !o.w), s = !b && site(at); if (!b) return s ? build(s) : { css: '#make' };
       return panel && panel.t === 'tech' && panel.tab === at ? panel.sel === k ? V.quest.rush ? { css: '[data-do="rush"]' } : { css: `[data-do="make:${b.i}:${k}"]` } : { css: `.nd[data-do="tech:${k}"]` } : on(b.i) ? { css: `[data-do="branch:${at}"]` } : tap(b);
     }
-    if (how === 'make') { const b = k === 'sword' ? v.b.find(o => o.k === 'barracks' && !o.w) : v.b[0]; if (!b) return {}; const q = E.lane(b, 1).filter(q => q.t === k); return k === 'sword' && !wish(k) && q.length ? { end: doneAt(b, q[q.length - 1]) } : on(b.i) ? { css: `[data-do="make:${b.i}:${k}"]` } : tap(b); }
-    const up = v.b[0].q.find(q => q.t === 'age'), run = E.running(v); return { end: k === 'age' ? up && doneAt(v.b[0], up) : run.length ? Math.max(...run.map(r => doneAt(r.b, r.q))) : 0 };
+    const run = E.running(v); if (k === 'age' && run.length && E.known(v) < E.AGE[2].tech) return { end: Math.max(...run.map(r => doneAt(r.b, r.q))), lab: 1 }; // 改版前就在教學中的人，研究可能還沒做完
+    const b = v.b[0]; return on(b.i) ? { css: `[data-do="make:${b.i}:${k}"]` } : tap(b);
   }
-  /** 教學中培育與訓練的數量先填好 */
-  function wish(t) { if (!coaching()) return 1; const q = V.v.b.reduce((n, b) => n + (b.q || []).filter(o => o.t === t).length, 0); return t === 'villager' ? Math.max(1, 8 - V.v.p.length - q) : t === 'sword' ? Math.max(0, 5 - V.stat.trained - q) : 1; }
+  /** 教學中培育的數量先填好 */
+  function wish(t) { if (!coaching()) return 1; const q = V.v.b.reduce((n, b) => n + (b.q || []).filter(o => o.t === t).length, 0); return t === 'villager' ? Math.max(1, 8 - V.v.p.length - q) : 1; }
   /** 這個面板是不是目前這一步要用的；不是就先收起來 */
-  function fits() { if (!panel) return true; const [how, k] = V.quest.go.split(':'), t = panel.i && find(panel.i); if (FREE.includes(panel.t)) return true; if (how === 'node') return !!t && t.k === k; if (how === 'place') return panel.t === 'build' || !!t && t.k === k; if (how === 'tech') return panel.t === 'tech' && panel.tab === E.TECH[k].at || !!t && t.k === E.TECH[k].at; return how === 'make' && !!t && t.k === (k === 'sword' ? 'barracks' : 'center'); }
+  function fits() { if (!panel) return true; const [how, k] = V.quest.go.split(':'), t = panel.i && find(panel.i); if (FREE.includes(panel.t)) return true; if (how === 'node') return !!t && t.k === k; if (how === 'place') return panel.t === 'build' || !!t && t.k === k; if (how === 'tech') return panel.t === 'tech' && panel.tab === E.TECH[k].at || !!t && t.k === E.TECH[k].at; return (how === 'make' || how === 'rally') && !!t && t.k === 'center'; }
   function coach() {
-    const on = coaching(), was = $('hud').classList.contains('guide'); $('hud').classList.toggle('guide', on); $('tutor').hidden = $('ring').hidden = !on;
-    if (!on) { aim = null; if (was && !V.out && !fork && V.v.age >= E.YOUNG) { step = 0; place = null; setTimeout(() => show({ t: 'grad' }), 0); } return; }
+    const on = coaching(), was = $('hud').classList.contains('guide'); $('hud').classList.toggle('guide', on); $('tutor').hidden = !on;
+    if (!on) { aim = null; $('hud').classList.remove('tour'); if (was && !V.out && !fork && (V.v.age >= E.YOUNG || V.v.b[0].q.some(q => q.t === 'age'))) { step = 0; place = null; setTimeout(() => show({ t: 'grad' }), 0); } return; }
     const q = V.quest; if (q.done) { if (!claiming) { claiming = true; Promise.resolve().then(() => send({ type: 'quest' })).finally(() => { claiming = false; }); } return; }
     if (scene !== 'town') { scene = 'town'; panel = null; } picks = [];
-    if (step !== q.n) { step = q.n; if (place && q.go !== 'place:' + place.k) place = null; if (!fits()) panel = null; drawPanel(true); aim = null; }
+    if (step !== q.n) { step = q.n; page = 0; if (place && q.go !== 'place:' + place.k) place = null; if (!fits()) panel = null; drawPanel(true); aim = null; }
     const a = guideTo(), key = (a.css || '') + (a.at ? a.at.i : ''), old = aim ? aim.key : null; aim = { ...a, key };
-    if (key !== old) { if (a.at) focusOn(a.at); if (a.css) document.querySelector(a.css)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
-    const e = a.css && document.querySelector(a.css), short = e && e.disabled;
-    put('tutor', `<canvas data-vill="1"></canvas><div><small>新手教學 ${q.n}/${q.of}</small><b>${q.text}</b><p>${short ? '資源還差一點，等村民採回來就能按。' : a.hire ? '工地還沒有人，先派一名村民去蓋。' : q.tip}</p>${a.end ? `<p class="t">還要 ${left(a.end)}</p>` : ''}</div><i style="width:${(q.n - 1) / q.of * 100}%"></i>`);
+    if (key !== old) { if (a.at) slideTo(a.at); if (a.css) document.querySelector(a.css)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    const e = a.css && document.querySelector(a.css), short = e && e.disabled, l = touring() && TOUR[q.go.slice(4)]; $('hud').classList.toggle('tour', !!l);
+    put('tutor', `<canvas data-vill="1"></canvas><div><small>新手教學 ${q.n}/${q.of}</small><b>${l ? l[page][1] : q.text}</b><p>${l ? l[page][2] : a.lab ? '前面的研究還在進行，做完就能升級。' : short ? '資源還差一點，等村民採回來就能按。' : a.hire ? '工地還沒有人，先派一名村民去蓋。' : q.tip}</p>${a.end ? `<p class="t">還要 ${left(a.end)}</p>` : ''}${l ? `<button class="go" data-do="tour">知道了（${page + 1}/${l.length}）</button>` : ''}</div><i style="width:${(q.n - 1) / q.of * 100}%"></i>`);
     const c = $('tutor').querySelector('canvas'); if (!c.dataset.ok) { c.dataset.ok = 1; A.icon(c, 'icon_villager1', 56); }
   }
-  /** 每一格畫面都把光圈對準目標 */
+  /** 換步驟時鏡頭滑過去，不要整個畫面跳一下；手指一碰就直接到位，目標才不會停在畫面外 */
+  let glide = null; const pan = t => { if (!glide) return; const k = Math.min(1, (t - glide.t) / 420), e = k * k * (3 - 2 * k), c = cam.town; c.x = glide.a[0] + (glide.b[0] - glide.a[0]) * e; c.y = glide.a[1] + (glide.b[1] - glide.a[1]) * e; if (k >= 1) glide = null; };
+  function slideTo(o) { const c = cam.town, a = [c.x, c.y]; glide = null; focusOn(o); if (calm) return; const b = [c.x, c.y]; c.x = a[0]; c.y = a[1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 2) glide = { a, b, t: performance.now() }; }
+  for (const k of ['pointerdown', 'wheel']) document.addEventListener(k, () => { if (glide) { [cam.town.x, cam.town.y] = glide.b; glide = null; } }, { capture: true, passive: true });
+  /** 每一格畫面都把光圈對準目標。變暗用四塊純色拼在光圈外面，位置沒變就不碰，手機才不會閃；目標短暫不見時先留在原位 */
+  let seen0 = 0, spot0 = '';
   function halo() {
-    if (!aim || $('hud').hidden) return; const r = $('ring'), free = panel && FREE.includes(panel.t); let b = null;
-    if (!free && aim.css) { const e = document.querySelector(aim.css); if (e && e.offsetParent) { const q = e.getBoundingClientRect(); b = [q.left - 5, q.top - 5, q.width + 10, q.height + 10]; } }
-    else if (!free && aim.at) { const o = find(aim.at.i); if (o) { const m = E.mid(o), p = tp(m.x, m.y), z = cam.town.z, s = o.k in E.NODE ? 1.6 : E.BUILD[o.k].s, w = Math.max(56, s * 27 * z), x = (p[0] - cam.town.x) * z + cv.w / 2, y = (p[1] - (o.k in E.NODE ? 8 : TALL[E.BUILD[o.k].s] * .4) - cam.town.y) * z + cv.h / 2; b = [x - w / 2, y - w / 2, w, w]; } }
-    r.hidden = !b; if (b) { r.style.cssText = `left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px`; r.classList.toggle('round', !!aim.at); aim.box = b; }
+    const r = $('ring'), dim = $('dim'); let b = null;
+    if (aim && !$('hud').hidden && !(panel && FREE.includes(panel.t))) {
+      if (aim.css) { const e = document.querySelector(aim.css); if (e && e.offsetParent) { const q = e.getBoundingClientRect(); b = [q.left - 5, q.top - 5, q.width + 10, q.height + 10]; } }
+      else if (aim.at) { const o = find(aim.at.i); if (o) { const m = E.mid(o), p = tp(m.x, m.y), z = cam.town.z, s = o.k in E.NODE ? 1.6 : E.BUILD[o.k].s, w = Math.max(56, s * 27 * z), x = (p[0] - cam.town.x) * z + cv.w / 2, y = (p[1] - (o.k in E.NODE ? 8 : TALL[E.BUILD[o.k].s] * .4) - cam.town.y) * z + cv.h / 2; b = [x - w / 2, y - w / 2, w, w]; } }
+    }
+    const t = performance.now(); if (!b) { if (aim) aim.box = null; if (r.hidden || aim && (aim.css || aim.at) && t - seen0 < 300) return; r.hidden = true; dim.classList.remove('on'); spot0 = ''; return; }
+    seen0 = t; b = b.map(Math.round); aim.box = b; const [x, y, w, h] = b, k = b.join() + !!aim.at + cv.w + cv.h; if (k === spot0) return; spot0 = k;
+    r.hidden = false; r.classList.toggle('round', !!aim.at); Object.assign(r.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); dim.classList.add('on');
+    const W = Math.max(0, x), T = Math.max(0, y), R = Math.max(0, x + w), B = Math.max(0, y + h);
+    [[0, 0, cv.w, T], [0, B, cv.w, Math.max(0, cv.h - B)], [0, T, W, B - T], [R, T, Math.max(0, cv.w - R), B - T]].forEach((q, i) => Object.assign(dim.children[i].style, { left: q[0] + 'px', top: q[1] + 'px', width: q[2] + 'px', height: q[3] + 'px' }));
   }
   /** 按了別的地方：提醒看發亮處 */
-  function nope() { if (Date.now() - nudged < 400) return; nudged = Date.now(); for (const e of [$('tutor'), $('ring')]) { e.classList.remove('hey'); void e.offsetWidth; e.classList.add('hey'); } }
+  function nope() { if (Date.now() - nudged < 400) return; nudged = Date.now(); const o = aim && aim.at && !place && find(aim.at.i); if (o) slideTo(o); // 畫面被拖走了就帶回來
+    for (const e of [$('tutor'), $('ring')]) { e.classList.remove('hey'); void e.offsetWidth; e.classList.add('hey'); } }
   function allowed(e) {
     const b = e.target.closest('[data-do]'); if (!coaching() || !b || !e.target.closest('#hud')) return true; const f = b.dataset.do.split(':')[0];
-    return panel && FREE.includes(panel.t) || ['setup', 'close', 'back', 'full', 'stop', 'dev', 'renew', 'acct', 'forked'].includes(f) || !!(aim && aim.css && b.matches(aim.css));
+    return panel && FREE.includes(panel.t) || ['tour', 'setup', 'close', 'back', 'full', 'stop', 'dev', 'renew', 'acct', 'forked'].includes(f) || !!(aim && aim.css && b.matches(aim.css));
   }
-  document.addEventListener('click', e => { if (allowed(e)) return; e.stopPropagation(); e.preventDefault(); nope(); }, true);
+  document.addEventListener('click', e => { if (touring() && !(panel && FREE.includes(panel.t)) && aim && aim.css && e.target.closest(aim.css)) { e.stopPropagation(); e.preventDefault(); return DO.tour(); } if (allowed(e)) return; e.stopPropagation(); e.preventDefault(); nope(); }, true);
   /** 教學中點城鎮：只有發亮的東西有反應 */
   function coachTap(x, y) { if (panel && FREE.includes(panel.t)) return show(null); const b = aim && aim.at && aim.box; if (b && x > b[0] - 12 && y > b[1] - 12 && x < b[0] + b[2] + 12 && y < b[1] + b[3] + 12) { show({ i: aim.at.i }); return coach(); } if (!place) nope(); }
 
@@ -1212,7 +1229,7 @@
     if (!V) { const wide = cv.w >= 900; Object.assign(cam.town, wide ? { x: -110, y: CY + 9, z: cv.h / 480 } : { x: 0, y: CY + 114, z: cv.w / 370 }); scene = 'town'; }
     /* 面板是不透明的，被它蓋住的部分不畫；看得到的畫面完全一樣 */
     if (t - sheetAt > 200) { sheetAt = t; const e = $('sheet'), b = e.hidden ? null : e.getBoundingClientRect(); view = b && b.left <= 0 && b.right >= cv.w ? Math.min(cv.h, b.top + 16) : cv.h; }
-    Music.scene(V ? scene : 'town'); din(t); g.save(); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.beginPath(); g.rect(0, 0, cv.w, Math.ceil(view)); g.clip(); sea(t); scene === 'map' && V ? drawMap(t) : drawTown(t); g.restore(); halo();
+    Music.scene(V ? scene : 'town'); din(t); g.save(); g.setTransform(ratio, 0, 0, ratio, 0, 0); g.beginPath(); g.rect(0, 0, cv.w, Math.ceil(view)); g.clip(); sea(t); scene === 'map' && V ? drawMap(t) : (pan(t), drawTown(t)); g.restore(); halo();
   }
   let slow = 0; // 8 秒沒有進展就說明是網路慢，不是當機
   /** 開場先抓存檔所在時代的圖，新玩家就是第一個時代 */
