@@ -835,7 +835,7 @@
   function halo() {
     const r = $('ring'), dim = $('dim'); let b = null;
     if (aim && !$('hud').hidden && !(panel && FREE.includes(panel.t))) {
-      if (aim.css) { const e = document.querySelector(aim.css); if (e && e.offsetParent) { const q = e.getBoundingClientRect(); b = [q.left - 5, q.top - 5, q.width + 10, q.height + 10]; } }
+      if (aim.css) { const e = document.querySelector(aim.css); if (e && e.offsetParent) { const l = [e, ...e.querySelectorAll('svg')].map(o => o.getBoundingClientRect()), x = Math.max(2, Math.min(...l.map(q => q.left)) - 5), y = Math.max(2, Math.min(...l.map(q => q.top)) - 5); b = [x, y, Math.min(cv.w - 2, Math.max(...l.map(q => q.right)) + 5) - x, Math.min(cv.h - 2, Math.max(...l.map(q => q.bottom)) + 5) - y]; /* 選單的圖示會凸出按鈕上緣，一起包進來 */ } }
       else if (aim.at) { const o = find(aim.at.i); if (o) { const m = E.mid(o), p = tp(m.x, m.y), z = cam.town.z, s = o.k in E.NODE ? 1.6 : E.BUILD[o.k].s, w = Math.max(56, s * 27 * z), x = (p[0] - cam.town.x) * z + cv.w / 2, y = (p[1] - (o.k in E.NODE ? 8 : TALL[E.BUILD[o.k].s] * .4) - cam.town.y) * z + cv.h / 2; b = [x - w / 2, y - w / 2, w, w]; } }
     }
     const t = performance.now(); if (!b) { if (aim) aim.box = null; if (r.hidden || aim && (aim.css || aim.at) && t - seen0 < 300) return; r.hidden = true; dim.classList.remove('on'); spot0 = ''; return; }
