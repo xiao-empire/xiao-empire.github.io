@@ -633,7 +633,7 @@
   /** 打開樹狀圖時，把選到的研究捲進畫面 */
   function peek() {
     const b = $('body'), n = b.querySelector('.nd.on'); if (!n) return; const a = n.getBoundingClientRect(), o = b.getBoundingClientRect(), low = b.querySelector('.pickt').offsetHeight;
-    b.scrollTop = Math.max(0, b.scrollTop + a.top - o.top - Math.max(130, o.height - low - a.height - 40));
+    b.scrollTop = Math.max(0, b.scrollTop + a.top - o.top - Math.max(o.height < 300 ? 72 : 130, o.height - low - a.height - 40));
   }
   function show(p) { panel = p; if (p) { place = null; picks = []; } drawPanel(true); nav(); }
 
