@@ -14,15 +14,15 @@ p{margin:0}
 #hud>*{pointer-events:auto}
 
 #top{position:absolute;inset:0 0 auto;padding:calc(6px + var(--t)) 6px 7px;background:var(--oak);border-bottom:2px solid var(--iron);color:#fff}
-#town{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;margin:0 0 5px;height:33px}
+#town{display:grid;grid-template-columns:48px 1fr minmax(calc((100% - 64px)/4),max-content);align-items:center;max-width:700px;margin:0 auto 7px;height:31px} /* 設定對齊下面的人口格，王旗對齊最右邊的糧草格 */
 #town button{height:33px;padding:0 5px;color:#e6d3ad;font-size:15px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
 #row #pop{flex:none;min-width:48px;grid-template-columns:auto;justify-items:center;text-align:center}#pop small{grid-column:auto}#pop.full b{color:var(--gold)}
-#town #gear{justify-self:start;width:36px;height:30px;padding:0;border-radius:5px;background:var(--paper);display:grid;place-items:center}#gear svg{width:20px;height:20px;fill:var(--red)}
-#town #age{padding:0 3px}#age b{font:900 19px/1 "Noto Serif TC","Songti TC",serif;color:var(--gold)}#age b span{margin-left:6px;font:700 16px/1 system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+#town #gear{justify-self:center;width:36px;height:30px;padding:0;border-radius:5px;background:var(--paper);display:grid;place-items:center}#gear svg{width:20px;height:20px;fill:var(--red)}
+#town #age{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:0 3px}#age b{font:900 19px/1 "Noto Serif TC","Songti TC",serif;color:var(--gold)}#age b span{margin-left:6px;font:700 16px/1 system-ui,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
 #top.up #town b{text-shadow:0 1px 2px #000,0 0 3px #000}
 #rise{position:absolute;left:0;top:var(--t);height:41px;background:linear-gradient(#a32a22,#6f1814);border-right:2px solid var(--gold);transition:width 1s linear}#rise[hidden]{display:none}#town{position:relative}
 #town #flag.full{background:var(--red);color:#fff;outline:2px solid var(--gold)}
-#town #flag{justify-self:end;height:26px;padding:0 7px;border-radius:5px;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;white-space:nowrap}
+#town #flag{grid-column:3;justify-self:center;height:26px;padding:0 7px;border-radius:5px;background:var(--paper);color:var(--ink);font-weight:700;font-size:13px;white-space:nowrap}
 #zoom .dev{background:var(--teal);color:#fff;font-size:12px;line-height:1.15;padding:0 8px}#zoom .dev[hidden]{display:none}
 #row{display:flex;gap:4px;max-width:700px;margin:auto}
 #res{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
