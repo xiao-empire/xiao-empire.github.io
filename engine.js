@@ -1085,7 +1085,7 @@
     let d = 0; for (const u in v.u) d += v.u[u] * one(baseOf(v, u)) * arm(v, u, 'Def') * rankOf(v, u);
     d *= defMul(v) * (1 + guard(v) / 100); for (const g of v.aid || []) for (const u in g.u) d += g.u[u] * one(g.q[u]); return d + flat(v); // 盟友援軍照他們自己的數值
   }
-  /** 行軍時間：距離除以最慢兵種的速度。玩家出兵與打玩家的敵軍（含領主征討、王座圍攻）都用這一個，不可另設 */
+  /** 行軍時間：距離除以最慢兵種的速度。玩家出兵與打玩家的敵軍（含領主征討、王座圍攻）、電腦互打都用這一個，不可另設 */
   function travelMs(w, a, b, units, v) {
     const sp = Math.min(...Object.keys(units).filter(u => units[u] > 0).map(u => paceOf(v, u)));
     return dist(a, b) * 60000 / sp / w.speed;
@@ -1123,12 +1123,10 @@
   }
   /** 估計目標現在有多少可搶（只用玩家自己的情報） */
   const guess = (i, now, speed) => Math.min(Math.max(i.top, i.left) * 1.15, i.left + (i.gain == null ? 4 * speed : i.gain) * (now - i.t) / 60000);
-  /* 電腦村莊互相攻擊時走慢一點，方便大家在地圖上觀看；只要有一方是玩家就照原速，來回打都一樣 */
-  const STROLL = 4, stroll = (a, b) => a.npc && b.npc ? STROLL : 1;
   /** 折返；at 是交戰的地點，對方之後飛走，回程仍從原地出發 */
   function turnBack(w, m, t, at = { x: w.v[m.to].x, y: w.v[m.to].y }) {
     if (!count(m.u)) { w.m.splice(w.m.indexOf(m), 1); return; }
-    const h = w.v[m.from]; m.back = true; m.at = at; m.s = t; m.end = t + travelMs(w, at, h, m.u, h) * stroll(h, w.v[m.to]);
+    const h = w.v[m.from]; m.back = true; m.at = at; m.s = t; m.end = t + travelMs(w, at, h, m.u, h);
   }
   function arrive(w, m, t) {
     const home = w.v[m.from], v = w.v[m.to]; settle(w, home, t);
@@ -1367,7 +1365,7 @@
   function launch(w, p, v, a) {
     const to = w.v[a.to], g = cleanUnits(a.units); if (to.owner && a.kind !== 'scout') p.prot = 0; // 出手攻擊任何村莊就放棄保護，玩家與電腦一致
     for (const u in g) v.u[u] -= g[u]; dirty(v);
-    w.m.push({ id: 'm' + w.id++, from: v.id, to: to.id, u: g, kind: a.kind, s: w.now, end: w.now + travelMs(w, v, to, g, v) * stroll(v, to), back: false, loot: null });
+    w.m.push({ id: 'm' + w.id++, from: v.id, to: to.id, u: g, kind: a.kind, s: w.now, end: w.now + travelMs(w, v, to, g, v), back: false, loot: null });
   }
   const ACT = {
     place(w, p, v, a) {
