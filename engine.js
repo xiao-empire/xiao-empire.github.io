@@ -18,11 +18,11 @@
   const AGES = ['', '拓荒時代', '村鎮時代', '封邑時代', '王國時代', '現代時代', '核武時代'];
   // tech 是升級前要完成的研究數
   const AGE = {
-    2: { cost: [80, 20, 50, 110], time: 2 * HOUR, need: 'barracks', tech: 5, gift: [60, 60, 60, 60] },
-    3: { cost: [250, 180, 160, 300], time: 12 * HOUR, need: 'smith', tech: 18, gift: [150, 120, 120, 120] },
-    4: { cost: [600, 500, 450, 750], time: 20 * HOUR, need: 'workshop', tech: 36, gift: [250, 250, 250, 250] },
-    5: { cost: [1100, 1050, 850, 1350], time: 30 * HOUR, need: 'market', tech: 52, gift: [400, 400, 400, 400] },
-    6: { cost: [1500, 1500, 1100, 1700], time: 30 * HOUR, need: 'lab', tech: 62, gift: [500, 500, 500, 500] },
+    2: { cost: [80, 20, 50, 110], time: 2 * HOUR, need: 'barracks', tech: 5, gift: [100, 100, 100, 100] },
+    3: { cost: [250, 180, 160, 300], time: 12 * HOUR, need: 'smith', tech: 18, gift: [270, 210, 210, 210] },
+    4: { cost: [600, 500, 450, 750], time: 20 * HOUR, need: 'workshop', tech: 36, gift: [425, 425, 425, 425] },
+    5: { cost: [1100, 1050, 850, 1350], time: 30 * HOUR, need: 'market', tech: 52, gift: [675, 675, 675, 675] },
+    6: { cost: [1500, 1500, 1100, 1700], time: 30 * HOUR, need: 'lab', tech: 62, gift: [875, 875, 875, 875] },
   };
 
   // s 佔地邊長、cost 順序同 RES、time 為一名村民施工秒數、drop 可交付的資源、work 可容納的工人與產物
@@ -259,17 +259,17 @@
   const YOUNG = 2, begun = (v, k, n = 1) => v.b.filter(b => b.k === k).length >= n, asked = (v, t) => tech(v, t) || inQueue(v, t) || waiting(v).includes(t), born = v => v.p.length + v.b.reduce((n, b) => n + (b.q || []).filter(q => q.t === 'villager').length, 0);
   const QUESTS = [
     { text: '認識上方的資訊', go: 'see:top', ok: () => false },
-    { text: '點樹木，派 2 名村民伐木', go: 'node:tree', tip: '木材用來蓋房子。', ok: v => crew(v).wood >= 2, gift: [36, 0, 0, 30] },
-    { text: '在空地蓋一座農舍', go: 'place:house', tip: '一座農舍多 5 個人口。', wait: 'house', ok: v => own(v, 'house') >= 1, gift: [30, 0, 0, 60] },
+    { text: '點樹木，派 2 名村民伐木', go: 'node:tree', tip: '木材用來蓋房子。', ok: v => crew(v).wood >= 2, gift: [55, 0, 0, 45] },
+    { text: '在空地蓋一座農舍', go: 'place:house', tip: '一座農舍多 5 個人口。', wait: 'house', ok: v => own(v, 'house') >= 1, gift: [45, 0, 0, 90] },
     { text: '讓新村民出生後去伐木', go: 'rally:wood', tip: '先選好，之後培育的人一出生就自己去工作，不會站著等。', ok: v => v.rally !== '' },
-    { text: '在領主廳培育到 8 名村民', go: 'make:villager', tip: '人越多，資源來得越快。培育村民要花糧草。', ok: v => born(v) >= 8, gift: [90, 0, 36, 36] },
+    { text: '在領主廳培育到 8 名村民', go: 'make:villager', tip: '人越多，資源來得越快。培育村民要花糧草。', ok: v => born(v) >= 8, gift: [135, 0, 55, 55] },
     { text: '研究藤編背簍', go: 'tech:pack1', tip: '研究會讓城鎮變強。做完 5 項研究才能升級時代。', ok: v => asked(v, 'pack1') },
     { text: '領新手獎勵，直接完成研究', go: 'tech:pack1', rush: 1, tip: '研究平常要等時間到。教學中的研究都送你直接完成，不用等。', ok: v => tech(v, 'pack1') },
     { text: '幫兵營動工', go: 'place:barracks', tip: '兵營是升級時代的必要建築，也能訓練士兵。', ok: v => begun(v, 'barracks') },
     { text: '派 2 名村民剪羊毛', go: 'node:flock', tip: '研究和升級時代都要羊毛。', ok: v => crew(v).wool >= 2 },
     { text: '在樹林旁蓋伐木場', go: 'place:lumber', tip: '村民就近交木材，少走路就採得快。', ok: v => begun(v, 'lumber') },
     { text: '在莓果旁蓋磨坊', go: 'place:mill', tip: '磨坊是糧草的交付點，蓋在莓果叢旁最省路。', ok: v => begun(v, 'mill') },
-    { text: '蓋兵營', go: 'place:barracks', tip: '村民正在蓋兵營，完工就能用。', wait: 'barracks', ok: v => own(v, 'barracks') >= 1, gift: [48, 0, 72, 132] },
+    { text: '蓋兵營', go: 'place:barracks', tip: '村民正在蓋兵營，完工就能用。', wait: 'barracks', ok: v => own(v, 'barracks') >= 1, gift: [70, 0, 110, 200] },
     { text: '在兵營研究操典', go: 'tech:drill1', tip: '每座建築都有自己的研究。', ok: v => asked(v, 'drill1') },
     { text: '領新手獎勵，直接完成操典', go: 'tech:drill1', rush: 1, tip: '按一下就完成，不用等。', ok: v => tech(v, 'drill1') },
     { text: '再研究麻布背袋', go: 'tech:sack', tip: '同時能做 2 項研究，再多的會自動排隊。', ok: v => asked(v, 'sack') },
@@ -281,10 +281,10 @@
     { text: '派 2 名村民採石', go: 'node:rock', tip: '升級時代和之後的鐵匠鋪、箭塔都要用石料。', ok: v => crew(v).stone >= 2 },
     { text: '認識下方的選單', go: 'see:nav', ok: () => false },
     { text: '升級到村鎮時代', go: 'make:age', tip: '兵營和 5 項研究都有了，到領主廳升級。按下去教學就結束。', ok: v => v.age > 1 || inQueue(v, 'age') },
-    { text: '訓練 5 名民兵劍士', go: 'make:sword', war: 1, ok: (v, p) => p.stat.trained >= 5, gift: [60, 30, 30, 60] },
-    { text: '到地圖搶一次附近的肥羊', go: 'map', war: 1, age: YOUNG, ok: (v, p) => p.stat.raids >= 1, gift: [60, 60, 60, 60] },
-    { text: '再搶 2 次，近的搶光就打遠的', go: 'cars', war: 1, age: YOUNG, ok: (v, p) => p.stat.raids >= 3, gift: [90, 60, 90, 90] },
-    { text: '累計搶到 300 資源', go: 'cars', war: 1, age: YOUNG, ok: (v, p) => p.stat.loot >= 300, gift: [120, 60, 120, 180] },
+    { text: '訓練 5 名民兵劍士', go: 'make:sword', war: 1, ok: (v, p) => p.stat.trained >= 5, gift: [90, 45, 45, 90] },
+    { text: '到地圖搶一次附近的肥羊', go: 'map', war: 1, age: YOUNG, ok: (v, p) => p.stat.raids >= 1, gift: [120, 120, 120, 120] },
+    { text: '再搶 2 次，近的搶光就打遠的', go: 'cars', war: 1, age: YOUNG, ok: (v, p) => p.stat.raids >= 3, gift: [180, 120, 180, 180] },
+    { text: '累計搶到 300 資源', go: 'cars', war: 1, age: YOUNG, ok: (v, p) => p.stat.loot >= 300, gift: [240, 120, 240, 360] },
   ];
   const PAID = QUESTS.filter(q => q.gift), LESSON = QUESTS.filter(q => !q.war);
   /** 12-29 教學改版前的任務編號，換到現在的位置 */
