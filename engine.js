@@ -298,9 +298,9 @@
   /** 拓荒時代的真人玩家不能打架，也不會被打；升到村鎮時代才開始算保護時間。w.young 可改成別的時代，測試戰鬥規則時設 1 */
   const green = (w, p) => !p.npc && w.v[p.v].age < (w.young || YOUNG), safe = (w, p, t) => p.prot > t || green(w, p);
   /* 霸業：打敗九位領主取得王旗，遷村到地圖正中央的王座之丘，守滿三天獲勝 */
-  const LORDS = [['鐵棘堡男爵', 19], ['灰狼堡男爵', 25], ['斷河堡子爵', 33], ['紅崖堡子爵', 39], ['鴉巢堡伯爵', 46], ['寒鐵堡侯爵', 54], ['獅門堡公爵', 57], ['黑冠堡攝政', 61], ['暮星堡大公', 65]];
+  const LORDS = [['鐵棘堡男爵', 28], ['灰狼堡男爵', 33], ['斷河堡子爵', 37], ['紅崖堡子爵', 39], ['鴉巢堡伯爵', 46], ['寒鐵堡侯爵', 54], ['獅門堡公爵', 57], ['黑冠堡攝政', 61], ['暮星堡大公', 65]];
   const THRONE = { cost: [300, 300, 200, 400], trek: 2, hold: 72, gap: 3, waves: 23, retry: 24, known: 40 };
-  const HOST = { gap: 80 / 3 }, hostOf = day => 60 + 36 * day; // 約每 27 小時一次的領主征討，攻擊力隨天數增加
+  const HOST = { gap: 80 / 3, rest: 16 }, hostOf = day => 60 + 36 * day; // 約每 27 小時一次的領主征討，攻擊力隨天數增加
   const FORAY = { gap: 12, more: 12, near: 8, min: .15, max: .35, rest: 5 }; // 一般電腦村莊來襲：至少隔 12 小時（平均約 22 小時）一次，攻擊力是同一天領主征討的一成半到三成半，並與領主錯開至少 rest 小時
   const surge = k => (170 + k * 18) * (k === THRONE.waves - 1 ? 1.15 : k % 4 === 3 ? 1.2 : 1); // 第 k 波的攻擊力
   const NPC_NAMES = ['霧石村', '橡木鎮', '灰橋村', '渡鴉堡', '磨坊谷', '鹿角村', '赤岩堡', '風車丘', '三井村', '雲崖堡', '柳溪村', '黑松鎮', '銀月灣', '銅鐘村', '巨石坡', '寒泉村', '北望堡', '楓林鎮', '荊棘村', '金麥村', '薊花村', '落鷹灘', '甜井村', '蘆葦村', '半山村', '磨劍村', '燕巢岩', '五里橋', '睡蓮塘', '榆樹村', '麻雀丘', '南瓜田', '舊修道院', '梅溪村', '薄霧莊園', '長尾村', '卵石灘', '紅瓦鎮', '草靴村', '落日丘', '白樺村', '鐵匠谷', '青苔堡', '野兔坡', '雙子橋', '烏鴉渡', '蜂蜜村', '石楠丘', '獵人小屋', '銀杏鎮', '霜葉村', '狐狸洞', '藍莓村', '古井鎮', '松果村', '暴風岬', '鹽湖村', '夜鶯林', '燧石堡', '牧笛村'];
@@ -674,7 +674,9 @@
   const mood = w => { if (!w.deck || !w.deck.length) { w.deck = Object.keys(MOOD); for (let i = 4; i; i--) { const j = Math.floor(rnd(w) * (i + 1)); [w.deck[i], w.deck[j]] = [w.deck[j], w.deck[i]]; } } return w.deck.pop(); };
   /* 電腦村莊的人口跟玩家一樣受時代限制：ROOM 是各時代的人口上限，SHARE 是不同規模住到幾成，ARMY 是其中部隊占的比例，其餘是農民。每村再差幾個百分點 */
   const ROOM = [0, 30, 55, 80, 100, 110, 120], SHARE = [0, .55, .65, .78, .9, .97], ARMY = [0, .25, .5, .62, .7, .74];
-  const headsOf = v => Math.round(ROOM[v.age || 1] * SHARE[v.tier] * (.9 + parseInt(v.id.slice(1)) * 7 % 13 / 100)), menMax = v => Math.round(headsOf(v) * Math.min(.8, ARMY[v.tier] * MOOD[v.mood].men));
+  /* 外圈階段（w.league 為 2）被真人玩家打過的電腦與領主會備戰 last 小時。之後的階段不備戰，否則少上線的人打不完整局：多出 men 成的人口改當兵（農民變少，總人口不變），補兵快 pace 倍，並改練剋制對方的兵。兵種價錢與能力跟玩家一樣 */
+  const WARY = { last: 48, men: .3, pace: 3 };
+  const headsOf = v => Math.round(ROOM[v.age || 1] * SHARE[v.tier] * (.9 + parseInt(v.id.slice(1)) * 7 % 13 / 100)), alert = v => v.wary > v.at, menMax = v => Math.round(headsOf(v) * Math.min(.8, ARMY[v.tier] * MOOD[v.mood].men + (alert(v) ? WARY.men : 0)));
   const lordMen = v => { const top = LORDS[LORDS.length - 1][1], n = LORDS[v.lord - 1][1]; return Math.min(v.lid || 1e9, Math.round((top - (top - n) * Math.pow(.65, v.rise || 0)) * (1 + (MOOD[v.mood].men - 1) / 3))); }; // 領主的守軍人數固定，每次晉級往第 9 位靠近
   const npcName = i => NPC_NAMES[i % NPC_NAMES.length] + (i < NPC_NAMES.length ? '' : Math.floor(i / NPC_NAMES.length) + 1);
   /** 城牆已取消：舊存檔裡蓋好的拆掉，資源全數退回 */
@@ -784,7 +786,7 @@
   /** 補兵；paid 為真時照兵種價錢從村裡的資源扣，付不出來就先等 */
   /** 補到部隊人口 most 為止 */
   const popIn = u => Object.keys(u).reduce((n, k) => n + (UNIT[k] ? u[k] * UNIT[k].up : 0), 0), fill = (v, most) => { for (let i = 0; i < 200 && popIn(v.u) + 1 <= most; i++) recruit(v, 1); };
-  function recruit(v, n, paid) { for (; n >= 1; n--) { const u = ['spear', 'sword', 'sword', 'archer', 'sword', 'ram'][(count(v.u) + v.tier) % (v.tier > 2 ? 6 : 4)]; if (paid) { if (!canPay(v, UNIT[u].cost)) return Math.min(n, 1); pay(v, UNIT[u].cost, -1); } v.u[u] = (v.u[u] || 0) + 1; } return n; }
+  function recruit(v, n, paid) { for (; n >= 1; n--) { const l = alert(v) ? v.anti > .5 ? ['spear', 'spear', 'sword'] : v.age > 1 ? ['archer', 'archer', 'sword'] : ['sword'] : ['spear', 'sword', 'sword', 'archer', 'sword', 'ram'].slice(0, v.tier > 2 ? 6 : 4), u = l[(count(v.u) + v.tier) % l.length]; if (paid) { if (!canPay(v, UNIT[u].cost)) return Math.min(n, 1); pay(v, UNIT[u].cost, -1); } v.u[u] = (v.u[u] || 0) + 1; } return n; }
   const newStat = () => ({ trained: 0, raids: 0, camps: 0, scouts: 0, loot: 0, lost: 0, off: 0, def: 0 });
   function create(o) {
     const w = { ver: 2, young: o.young, league: 2, stage: 2, dates: OPEN.join(), lite: 1, swift: 1, fast: FAST, quick: QUICK, early: EARLY, rise: RISE, atomic: 1, epic: o.now, seed: o.seed | 0, rng: o.seed | 0, now: o.now, born: o.now, speed: o.speed || 1, size: o.size || SIZE, prot: o.prot == null ? 24 * HOUR * 1000 / (o.speed || 1) : o.prot, id: 1, nn: 0, v: {}, p: {}, m: [], rep: {} };
@@ -860,7 +862,7 @@
     if (v.mine) { for (const r of RES) v.r[r] = Math.min(90, v.r[r] + 7.5 * dt); v.wolf = Math.min(MINE.men, v.wolf + MINE.men * dt / 40); return; }
     if (v.camp) { const top = campStock(v.camp); for (const r of RES) v.r[r] = Math.min(top, v.r[r] + top / 12 * dt); const pack = packOf(w, v.camp, t); v.wolf = Math.min(pack, v.wolf + pack * dt / 12); return; }
     farm(w, v, dt); fit(w, v); if (v.lord) return revive(w, v, ms); const room = Math.min(menMax(v), v.brim || 1e9) - soldiers(w, v);
-    v.grow = room > 0 ? recruit(v, Math.min(room, v.grow + dt * v.tier * .25), 1) : 0;
+    v.grow = room > 0 ? recruit(v, Math.min(room, v.grow + dt * v.tier * .25 * (alert(v) ? WARY.pace : 1)), 1) : 0;
   }
   function tick(w, now) {
     if (w.grace === 0) w.grace = Math.max(w.now, now) + hours(w, 48); // 從更新後第一次打開算起，離線再久也不會一打開就淘汰
@@ -1165,6 +1167,7 @@
     r.hp = foe ? hpOf(v) : null; r.dent = dent; const down = dent > 0 && v.hp <= 0, flew = down && flee(w, foe, v, m, t); if (down && v.lord) { v.hp = KEEP; v.sore = 0; } // 領主就算沒空地可飛，主堡也修好重來
     report(w, me.id, { ...r, loot: m.loot || loot, more, flew, type: 'atk', guard: alive ? guard : null, lostD: alive ? lostD : null });
     if (foe) report(w, foe.id, { ...r, type: 'def', win: !win });
+    if (foe && foe.npc && !me.npc && w.league === 2) { v.wary = t + hours(w, WARY.last); v.anti = a.mount / (a.all || 1); if (v.lord && me.host) me.host = Math.min(me.host, Math.max(t + hours(w, 3), (me.hosted || 0) + hours(w, HOST.rest))); if (!v.lord) { me.heat = { n: heatOf(w, me, t) + 1, t }; me.foray = Math.min(me.foray || 1e15, Math.max(t + hours(w, 1), (me.hit || 0) + hours(w, lull(w, me, t)))); } }
     if (foe && foe.npc && !me.npc) { if (win) grief(w, v, me, t, flew, took); else react(w, v, me, 'mock', t); } else if (foe && !foe.npc && home.npc && (!m.wave || rnd(w) < .2)) react(w, home, foe, win ? 'gloat' : 'sore', t, took);
     if (home.npc && v.npc) { w.war = (w.war || []).concat({ id: w.id++, t, fromId: home.id, toId: v.id, win, sent, guard, took }).slice(-8); } // 電腦互打的最近幾場，給地圖演出用
     if (down && v.lord && me.flags && !me.flags[v.lord]) { me.flags[v.lord] = 1; news(w, t, 'flag', `${home.name}奪下${v.name}的王旗`, v, home); pen(w, v, me, 'flag', t, 9e4); report(w, me.id, { ...base, type: 'note', text: `奪得${v.name}的王旗，目前 ${Object.keys(me.flags).length}/${LORDS.length} 面。${Object.keys(me.flags).length === LORDS.length ? '可以宣布獨立了。' : ''}` }); }
@@ -1240,10 +1243,10 @@
     if (p.foray <= t && (!p.hold || p.foray < p.hold.next)) return foray(w, p, t);
     if (!p.hold) { // 領主征討
       if (safe(w, p, t)) { p.host = Math.max(p.prot, green(w, p) ? t + hours(w, 6) : 0); return; } // 保護期內不征討，順延
-      const day = (t - p.born) / hours(w, 24), left = Object.values(w.v).filter(o => o.lord && !p.flags[o.lord]), foes = left.filter(o => reach(w, o, v, t) && !lacks(p, o).length), home = raider(w, v, foes); p.host = t + hours(w, HOST.gap); if (!left.length || p.won) { p.host = 0; return; } if (!home) return; if (relent(w, home, p, t)) return;
-      const a = hostOf(day) / atkMul(home), g = { sword: Math.ceil(a * .55 / 10), ram: Math.ceil(a * .45 / UNIT.ram.atk) }, trip = travelMs(w, home, v, g, home); // 來打玩家的部隊跟玩家出兵用同一個行軍公式
+      const day = (t - p.born) / hours(w, 24), left = Object.values(w.v).filter(o => o.lord && !p.flags[o.lord]), foes = left.filter(o => reach(w, o, v, t) && !lacks(p, o).length), home = raider(w, v, foes); p.host = t + hours(w, HOST.gap); p.hosted = t; if (!left.length || p.won) { p.host = 0; return; } if (!home) return; if (relent(w, home, p, t)) return;
+      const a = hostOf(pressure(v, day)) / atkMul(home), g = { sword: Math.ceil(a * .55 / 10), ram: Math.ceil(a * .45 / UNIT.ram.atk) }, trip = travelMs(w, home, v, g, home); // 來打玩家的部隊跟玩家出兵用同一個行軍公式
       w.m.push({ id: 'm' + w.id++, from: home.id, to: v.id, u: g, kind: 'raid', s: t, end: t + trip, back: false, loot: null, host: 1 }); succor(w, p, t); if (rnd(w) < .3) pen(w, home, p, 'host', t, 2e4);
-      return report(w, p.id, note(v, `${home.name}發動征討，大軍約 ${Math.max(1, Math.round(trip / 60000))} 分鐘後抵達，攻擊力約 ${Math.round(hostOf(day))}。`));
+      return report(w, p.id, note(v, `${home.name}發動征討，大軍約 ${Math.max(1, Math.round(trip / 60000))} 分鐘後抵達，攻擊力約 ${Math.round(hostOf(pressure(v, day)))}。`));
     }
     const h = p.hold; if (t >= h.end) { p.hold = null; p.won = t; news(w, t, 'flag', `${v.name}守住王座之丘，稱霸天下`, v); homage(w, p, t); return report(w, p.id, note(v, `守住王座之丘，${v.name}稱霸天下！九位領主全部稱臣，歷時 ${Math.max(1, Math.round((t - p.born) / DAY))} 天。`)); }
     const from = Object.values(w.v).filter(o => o.lord), home = from[h.n * 3 % from.length], a = surge(h.n) / atkMul(home), u = [{ sword: a / 10 }, { ram: a / UNIT.ram.atk }, { sword: a / 20, chariot: a / 82 }][h.n % 3], g = {}; for (const k in u) g[k] = Math.ceil(u[k]);
@@ -1255,13 +1258,17 @@
     const away = count(v.u) < soldiers(w, v) / 2, sly = list.filter(o => o.mood === 'sly'); if (away && sly.length) return sly[Math.floor(rnd(w) * sly.length)];
     const p = w.p[v.owner]; let x = rnd(w) * list.reduce((n, o) => n + itch(w, o, p, w.now), 0); return list.find(o => (x -= itch(w, o, p, w.now)) <= 0) || list[0];
   }
+  /** 連續搶村莊的熱度（只在外圈階段累積）：每打一次加 1，每 cool 小時減半；越熱，附近村莊隔越短就來，最短 least 小時，兵力也越多，最多再加 most 倍 */
+  const HEAT = { cool: 12, least: 1.5, most: 3 }, heatOf = (w, p, t) => p.heat ? p.heat.n * Math.pow(.5, (t - p.heat.t) / hours(w, HEAT.cool)) : 0, lull = (w, p, t) => Math.max(HEAT.least, FORAY.gap - heatOf(w, p, t) * 1.5), fury = (w, p, t) => 1 + Math.min(HEAT.most, heatOf(w, p, t) / 6);
+  /** 來襲強度用的天數：玩得快的人照研究進度算（每 9 項研究算一天），不會打下一片還只來幾個民兵 */
+  const pressure = (v, day) => Math.max(day, Math.min(day + 6, known(v) / 9));
   /** 附近的一般電腦村莊像玩家一樣來搶一次。人手不足時臨時徵召，回村就解散，不會讓肥羊越養越強 */
   function foray(w, p, t) {
-    p.foray = t + hours(w, FORAY.gap + rnd(w) * FORAY.more); if (safe(w, p, t)) { p.foray = Math.max(p.prot, t) + hours(w, rnd(w) * 8 + (green(w, p) ? 4 : 0)); return; }
-    const gap = hours(w, FORAY.rest), wait = Math.max(p.hit ? p.hit + hours(w, FORAY.gap) : 0, p.host && p.host - t < gap ? p.host + gap : 0, p.host ? p.host - hours(w, HOST.gap) + gap : 0); if (wait > t) { p.foray = wait; return; } // 剛被打過，或領主快到、剛走，就晚點再來
+    p.foray = t + hours(w, lull(w, p, t) + rnd(w) * lull(w, p, t)); if (safe(w, p, t)) { p.foray = Math.max(p.prot, t) + hours(w, rnd(w) * 8 + (green(w, p) ? 4 : 0)); return; }
+    const gap = Math.min(hours(w, FORAY.rest), hours(w, lull(w, p, t))), wait = Math.max(p.hit ? p.hit + hours(w, lull(w, p, t)) : 0, p.host && p.host - t < gap ? p.host + gap : 0, p.host ? p.host - hours(w, HOST.gap) + gap : 0); if (wait > t) { p.foray = wait; return; } // 剛被打過，或領主快到、剛走，就晚點再來
     const v = w.v[p.v], near = Object.values(w.v).filter(o => o.npc && !o.lord && !kin(w, o, v) && reach(w, o, v, t)).sort((x, y) => dist(x, v) - dist(y, v)).slice(0, FORAY.near); if (!near.length) return;
     const o = raider(w, v, near); if (relent(w, o, p, t)) return; const day = (t - p.born) / hours(w, 24), all = Object.values(w.v).filter(q => q.npc && !q.lord), rich = known(o), might = all.length > 1 ? all.filter(q => q !== o && known(q) < rich).length / (all.length - 1) : .5; settle(w, o, t); // 研究越多的村莊帶來的部隊越強
-    const a = hostOf(day) * (FORAY.min + (rnd(w) + might) / 2 * (FORAY.max - FORAY.min)), g = { sword: Math.ceil(a * .6 / atkOf(o, 'sword')) }, n = Math.floor(a * .4 / atkOf(o, 'ram')); if (n) g.ram = n;
+    const a = hostOf(pressure(v, day)) * (FORAY.min + (rnd(w) + might) / 2 * (FORAY.max - FORAY.min)) * fury(w, p, t), g = { sword: Math.ceil(a * .6 / atkOf(o, 'sword')) }, n = Math.floor(a * .4 / atkOf(o, 'ram')); if (n) g.ram = n;
     const lent = {}; for (const u in g) { lent[u] = Math.max(0, g[u] - (o.u[u] || 0)); o.u[u] = (o.u[u] || 0) + lent[u]; }
     launch(w, w.p[o.owner], o, { to: v.id, kind: 'raid', units: g }); w.m[w.m.length - 1].lent = lent; succor(w, p, t);
     p.hit = t;
@@ -1506,7 +1513,7 @@
 
   /* ---------- 電腦村莊的研究：時代門檻、費用與同時兩項都跟玩家一樣，研究時間也一樣，只差在勤快程度 ---------- */
   // TALENT 每列是 [最後走到的時代, 占全體的累計比例]；PACES 是該類村莊花在研究上的時間比例（下限與上下幅度）
-  const TALENT = [[6, .06], [5, .14], [4, .38], [3, .8], [2, 1]], PACES = [0, 0, [.14, .12], [.2, .16], [.3, .2], [.42, .05], [.95, .05]];
+  const TALENT = [[6, .06], [5, .14], [4, .38], [3, .8], [2, 1]], PACES = [0, 0, [.3, .2], [.45, .2], [.6, .2], [.75, .1], [.95, .05]];
   const SPARE = .3; // 研究不動用的存糧，占小倉的比例：剛被搶過的村莊會先停下研究；至少留得起一名農民的錢，窮村才長得大
   const ageOf = v => v.lord ? 4 : v.age;
   /** 決定每個電腦村莊的資質：規模大的、聰明的較有機會是強者，能到最高的核武時代只有 6%（至少一村）。整批補進舊存檔的照同樣比例，零星加入的都是弱小的新村 */
@@ -1516,10 +1523,13 @@
     fresh.forEach((v, i) => { v.top = !first ? 2 + (rnd(w) < .5) : i < best ? 6 : TALENT.slice(1).find(q => (i + 1) / fresh.length <= q[1])[0]; const p = PACES[v.top]; v.zeal = p[0] + rnd(w) * p[1]; });
   }
   const WAR = ['atk', 'def', 'fAtk', 'fDef', 'mAtk', 'mDef', ...UIDS], CROP = [...RES, 'farm', 'pack', 'walk'];
+  /** 電腦也領新手任務獎勵：總額跟玩家的任務一樣，分批領，手上低於小倉容量才領 */
+  const PURSE = RES.map((_, i) => PAID.reduce((n, q) => n + q.gift[i], 0));
+  function allowance(v) { if (v.lord) return; const b = v.purse ||= PURSE.slice(); RES.forEach((r, i) => { const n = Math.min(b[i], Math.max(0, chest(v) - v.r[r])); b[i] -= n; v.r[r] += n; }); }
   /** 推進研究，費用照進度從村裡的資源扣，付不出來就慢下來。gift 為真時不收費，用來讓舊存檔的電腦村莊補上進度 */
   function research(w, v, t, gift) {
     const dt = (t - v.seen) / 1000 * w.speed * v.zeal; if (!(dt > 0)) return; v.seen = t;
-    const up = AGE[v.age + 1]; if (up && v.age < v.top && known(v) >= up.tech && !v.lab.some(q => q.t === 'age')) v.lab.push({ t: 'age', left: up.time });
+    const up = AGE[v.age + 1]; if (up && v.age < v.top && known(v) >= up.tech && !v.lab.some(q => q.t === 'age')) v.lab.push({ t: 'age', left: ageTime(v.age + 1) });
     while (v.lab.filter(q => q.t !== 'age').length < LABS) {
       let open = Object.keys(TECH).filter(k => TECH[k].age <= v.age && !v.tech[k] && ready(v, k) && !v.lab.some(q => q.t === k)); if (!open.length) break;
       const m = MOOD[v.mood], x = rnd(w), like = x < m.arms ? WAR : x < m.arms + m.farm ? CROP : null, some = like ? open.filter(k => Object.keys(TECH[k].fx).some(f => like.includes(f))) : []; if (some.length) open = some;
@@ -1527,8 +1537,8 @@
     }
     for (const q of v.lab.slice().sort((a, b) => (b.t === 'age') - (a.t === 'age'))) { // 先付升時代的費用，研究變快後才不會把資源吃光、卡在原地
       const x = q.t === 'age' ? up : TECH[q.t]; let go = Math.min(q.left, dt * (q.t === 'age' ? 1 : quickOf(q.t) * (1 + fx(v, 'study'))));
-      if (!gift) { const c = x.cost.map(n => n * go / x.time), keep = Math.max(chest(v) * SPARE, ...VILLAGER.cost.map(n => n * 1.3)), k = RES.reduce((m, r, i) => c[i] > 0 ? Math.min(m, Math.max(0, v.r[r] - keep) / c[i]) : m, 1); go *= k; RES.forEach((r, i) => { v.r[r] = Math.max(0, v.r[r] - c[i] * k); }); }
-      q.left -= go; if (q.left > 1e-6) continue; v.lab.splice(v.lab.indexOf(q), 1); if (q.t === 'age') { v.age++; first(w, v); } else { v.tech[q.t] = 1; sums.delete(v); }
+      if (!gift) { const c = x.cost.map(n => n * go / (q.t === 'age' ? ageTime(v.age + 1) : x.time)), keep = Math.max(chest(v) * SPARE, ...VILLAGER.cost.map(n => n * 1.3)), k = RES.reduce((m, r, i) => c[i] > 0 ? Math.min(m, Math.max(0, v.r[r] - keep) / c[i]) : m, 1); go *= k; RES.forEach((r, i) => { v.r[r] = Math.max(0, v.r[r] - c[i] * k); }); }
+      q.left -= go; if (q.left > 1e-6) continue; v.lab.splice(v.lab.indexOf(q), 1); if (q.t === 'age') { v.age++; RES.forEach((r, i) => { v.r[r] = Math.min(cap(v), v.r[r] + AGE[v.age].gift[i]); }); first(w, v); } else { v.tech[q.t] = 1; sums.delete(v); }
     }
   }
   /** 電腦村莊還不會研究的舊存檔：從開局補算到現在 */
@@ -1540,7 +1550,7 @@
 
   /* ---------- 電腦村莊：2 級以上會出來車別人，3 級以上會打玩家 ---------- */
   function think(w, p, t) {
-    const v = w.v[p.v]; p.next = t + (4 + rnd(w) * 5) * 60000 / w.speed; settle(w, v, t);
+    const v = w.v[p.v]; p.next = t + (4 + rnd(w) * 5) * 60000 / w.speed; settle(w, v, t); allowance(v);
     if (v.lord) { v.war = Math.min(1, (t - w.epic) / hours(w, 24 * 33)); if (!v.lab) Object.assign(v, { age: 4, top: 4, tech: {}, lab: [], zeal: PACES[6][0], seen: t }); } research(w, v, t); // 領主停在王國時代，跟玩家一樣從第一項開始研究，舊存檔從更新後開始；另外武備逐日精良，33 天後攻擊加倍
     if (!v.lord && v.tier < 5 && (v.ups || 0) < 2 && t > w.epic + hours(w, 180 * ((v.ups || 0) + 1))) { v.tier++; v.ups = (v.ups || 0) + 1; } // 電腦村莊每 7 天半壯大一級，最多兩級
     if (!v.lord && hpOf(v) < KEEP && t >= (p.mend || 0)) { const c = fixCost(v, 25); if (canPay(v, c)) { pay(v, c, -1); v.hp = Math.min(KEEP, hpOf(v) + 25); p.mend = t + hours(w, MEND); } } // 電腦也要花自己的資源修主堡
@@ -1557,9 +1567,9 @@
     const foe = w.p[o.owner]; if (v.lord && !foe.npc) return; // 領主只發動征討，不另外來搶
     if (foe.npc) { const s = { to: o.id, kind: 'raid', units: force(.5) }; if (!checkSend(w, p, v, s)) launch(w, p, v, s); return; }
     // 打玩家：先估對方現在的守備，派剛好打得贏的兵力；打不贏就不送死
-    settle(w, o, t); const most = [0, 5, 10, 18, 30, 30, 30][o.age], all = force(.8), n = count(all), a = power(all, v), need = defence(o, a) * 1.1, k = Math.min(1, most / Math.max(1, n), Math.max(.25, need / Math.max(1, a.all)));
+    settle(w, o, t); const most = [0, 5, 10, 18, 30, 30, 30][o.age], all = force(.8), n = count(all), a = power(all, v), need = defence(o, a) * 1.1, k = Math.min(1, most * (grudge ? 2 : 1) / Math.max(1, n), Math.max(.25, need / Math.max(1, a.all)));
     if (v.mood === 'sly' && count(o.u) > soldiers(w, o) * .5 && rnd(w) > .2) return; // 等對方部隊出門
-    if (n < 3 || v.mood !== 'rash' && a.all * Math.min(1, most / n) < need * .6 && rnd(w) > .3) return;
+    if (n < 3 || v.mood !== 'rash' && a.all * Math.min(1, most * (grudge ? 2 : 1) / n) < need * (grudge ? .85 : .6) && rnd(w) > .3) return;
     const g = {}; for (const u in all) g[u] = Math.min(v.u[u], Math.ceil(all[u] * k)); const s = { to: o.id, kind: 'raid', units: g }; if (checkSend(w, p, v, s)) return; if (!grudge && relent(w, v, foe, t)) return; foe.hit = t; launch(w, p, v, s); succor(w, foe, t);
   }
 
