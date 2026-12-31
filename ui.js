@@ -42,7 +42,7 @@
   async function send(a) {
     let r;
     if (online) { try { r = await api('act', a); } catch { r = { ok: false, msg: '連線中斷，請再試一次' }; } if (r.view) setView(r.view); }
-    else { E.tick(W, clockNow()); r = E.act(W, 'me', a); setView(E.view(W, 'me')); saveSoon(); }
+    else { if (chasing) return false; if (behind(W)) await chase(W); E.tick(W, clockNow()); r = E.act(W, 'me', a); setView(E.view(W, 'me')); saveSoon(); }
     toast(r.msg); return r.ok;
   }
   let lastSave = 0;
@@ -80,9 +80,9 @@
     const r = await acct.load(); skyBad = false; if (!r) { acct.saw(null, 0); return; } const w = mineNow();
     if (w && !asked && (r.at === acct.seen || r.mine)) { acct.saw(r.at); return; }
     const c = await unpack(r.s); if (w && (changed || asked)) { fork = { w: c, at: r.at }; if (W) show({ t: 'fork' }); else startForm(); return; }
-    acct.saw(r.at, c.saved || c.now); if (W) adopt(c); else { saved = c; startForm(); }
+    acct.saw(r.at, c.saved || c.now); if (W) await adopt(c); else { saved = c; startForm(); }
   }
-  function adopt(w) { warm = null; $('out').hidden = true; delete $('out').dataset.t; saved = w; panel = null; actors.clear(); troops.clear(); play(w); drawPanel(true); }
+  async function adopt(w) { await chasing; warm = null; $('out').hidden = true; delete $('out').dataset.t; saved = w; panel = null; actors.clear(); troops.clear(); await play(w); drawPanel(true); }
   const acctHTML = () => `<label class="f">帳號名稱<input id="acN" maxlength="12" autocomplete="username" autocapitalize="off" spellcheck="false"></label><label class="f">密碼（新帳號至少 8 個字）<input id="acP" type="password" autocomplete="current-password"></label><p id="acE" role="alert"></p><button class="go" type="button" data-do="acctGo:login">登入</button><button class="go alt" type="button" data-do="acctGo:join">建立新帳號</button><div class="safe"><b>帳號安全說明</b><p>密碼由 Google 的 Firebase Authentication 驗證與保管，以加密連線傳送，並經不可逆的雜湊處理後儲存。遊戲開發者無法查看你的密碼。</p><p>本遊戲不蒐集信箱、電話或真實姓名，因此忘記密碼時無法找回，請妥善保存，並避免與其他網站共用密碼。</p></div>`;
   const forkHTML = () => `<div class="eff"><span><b>雲端的進度</b><br>${gist(fork.w)}<br>${lastPlay(fork.w)}</span></div><button class="go" type="button" data-do="takeSave:cloud">用雲端的</button><div class="eff"><span><b>這台裝置的進度</b><br>${gist(mineNow())}<br>${lastPlay(mineNow())}</span></div><button class="go alt" type="button" data-do="takeSave:here">用這台的</button><p class="sub">沒選的那一份會被取代，無法復原。</p>`;
   const lastPlay = w => { const d = Date.now() - (w.saved || w.now); return `最後遊玩：${d < 9e4 ? '剛剛' : ago(d)}`; };
@@ -115,8 +115,19 @@
     setInterval(() => { if (newer && !must && !document.hidden && !fork && !place && !picks.length && !acctBusy && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName || '') && Date.now() - lastHand > (panel ? 60000 : 20000)) renew(true); }, 2000);
     let gone = 0; document.addEventListener('visibilitychange', async () => { if (document.hidden) { gone = Date.now(); return; } if (Date.now() - gone < 30000) return; await fresher(); if (newer && !must) renew(true); });
   }
-  function play(w) {
-    W = w; age = 0; lastBoom = -1; heard = new Set(); const t = clockNow(), away = t - W.now > 600000 ? W.now : 0;
+  /* 離開超過一小時再回來，要補算的事很多：分段算並顯示進度，畫面才不會卡住 */
+  let chasing = null; const behind = w => !w.over && Date.now() + (w.off || 0) - w.now > 36e5;
+  function chase(w) {
+    return chasing ||= (async () => {
+      const from = w.now, e = document.createElement('div'); e.id = 'wait'; e.setAttribute('role', 'status'); e.innerHTML = '<h2>歡迎回來</h2><p>正在整理你離開期間發生的事</p><i><u></u></i><b>0%</b>'; document.body.append(e);
+      try { for (;;) { await new Promise(r => setTimeout(r, 16)); const to = Date.now() + (w.off || 0), done = E.chase(w, to, 60), k = Math.min(100, Math.floor((w.now - from) / Math.max(1, to - from) * 100)); e.querySelector('u').style.width = k + '%'; e.querySelector('b').textContent = k + '%'; if (done) return; } } finally { e.remove(); chasing = null; }
+    })();
+  }
+  async function play(w) {
+    const from = w.now; if (behind(w)) { if (chasing) return; V = null; W = w; await chase(w); if (W !== w) return; } enter(w, from);
+  }
+  function enter(w, from) {
+    W = w; age = 0; lastBoom = -1; heard = new Set(); const t = clockNow(), away = t - from > 600000 ? from : 0;
     E.tick(W, t); begin(E.view(W, 'me')); if (away) { const hit = V.rep.filter(r => r.type === 'def' && r.t > away); toast(hit.length ? `離線期間被攻擊 ${hit.length} 次，守住 ${hit.filter(r => r.win).length} 次${V.rep.some(r => r.fly && r.t > away) ? '，主堡耐久歸零，城鎮已飛到新位置' : ''}` : '離線期間村莊平安'); } if (W.nuked) { delete W.nuked; toast('新增核武時代：蓋好核能研究所就能從現代時代升級，中圈也多了鈾礦營地'); } if (W.brisk) { delete W.brisk; delete W.sooner; toast('遊戲速度變成 2 倍：所有時間減半，你的進度保留'); } if (W.sooner) { delete W.sooner; toast(`開放日提前：中圈第 ${E.openDay(1)} 天，正中央第 ${E.openDay(0)} 天。這次不會淘汰你`); } if (W.redrawn) { delete W.redrawn; toast(`地圖變大並重新分區：外圈先開放，第 ${E.openDay(1)} 天前 30 名晉級中圈，第 ${E.openDay(0)} 天前 10 名進正中央`); } if (W.unwalled) { toast(`城牆已取消：拆掉 ${W.unwalled} 段，資源全數退回`); delete W.unwalled; } if (W.gifted) { delete W.gifted; toast('補發時代升級獎勵，明細在戰報'); } if (W.shrunk) { delete W.shrunk; toast('數值已縮小：資源、費用與戰力一起換算好了'); } if (W.widened) { delete W.widened; toast('城鎮變大了：四周多出空地與資源，原有建築都在中央'); } if (W.joined) { toast(`多了 ${W.joined} 個電腦村莊，地圖也放大了，所有村莊的位置重新安排${W.ninth ? '，新增第九位領主' : ''}`); delete W.joined; delete W.ninth; } if (W.hurried) { delete W.hurried; toast('整局變短了：建造、研究、行軍與採集都變快，你的進度保留'); } if (W.slowed) { delete W.slowed; show({ t: 'goal' }); toast('新增九位領主與王座之戰'); } if (W.moved) { delete W.moved; toast('城鎮已改版：資源、部隊與村民都帶過來了'); } save();
   }
   let born = 0;
@@ -153,7 +164,7 @@
     if (online) { startForm(); if (token) try { const r = await api('view'); if (r.ok) begin(r.view); } catch { $('err').textContent = '連不上伺服器，請稍後再試。'; } return; }
     saved = parse(store.get(KEY)); startForm();
     if (acct && acct.name) { const d = dirty(); skyRead = true; if (!saved) $('join').innerHTML = '<p>正在讀取雲端進度</p>'; try { await meet(d); } catch { skyBad = true; } finally { skyRead = false; if (!W && !fork) startForm(); } }
-    if (window.BUILD) { const d = TRIED.get(); if (d.done) { TRIED.set({ v: d.v, t: d.t }); if (d.done === 'must') $('err').textContent = '更新完成，按「繼續」回到遊戲。'; else if (saved && !W && !fork && (!acct || acct.name)) { play(saved); try { scene = d.scene === 'map' ? 'map' : 'town'; const c = JSON.parse(d.cam); for (const k in cam) Object.assign(cam[k], c[k]); } catch { /* 回到預設位置 */ } nav(); toast(notices() ? '已更新到最新版，改了什麼寫在信件裡' : '已更新到最新版'); } } }
+    if (window.BUILD) { const d = TRIED.get(); if (d.done) { TRIED.set({ v: d.v, t: d.t }); if (d.done === 'must') $('err').textContent = '更新完成，按「繼續」回到遊戲。'; else if (saved && !W && !fork && (!acct || acct.name)) { await play(saved); try { scene = d.scene === 'map' ? 'map' : 'town'; const c = JSON.parse(d.cam); for (const k in cam) Object.assign(cam[k], c[k]); } catch { /* 回到預設位置 */ } nav(); toast(notices() ? '已更新到最新版，改了什麼寫在信件裡' : '已更新到最新版'); } } }
     window.claude?.hot?.snapshot?.(() => ({ save: W ? JSON.stringify(W) : null }));
     window.claude?.hot?.ready?.(d => { const w = d && d.save && parse(d.save); if (w && !W) play(w); });
     try {
@@ -166,8 +177,8 @@
   addEventListener('pagehide', () => { save(true); lastWord(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   let polling = false, lost = false;
   setInterval(async () => {
-    if (!V) return;
-    if (!online) { E.tick(W, clockNow()); setView(E.view(W, 'me')); if (Date.now() % 10000 < 1000) save(); return; }
+    if (!V || chasing) return;
+    if (!online) { if (behind(W)) { await chase(W); setView(E.view(W, 'me')); save(); return; } E.tick(W, clockNow()); setView(E.view(W, 'me')); if (Date.now() % 10000 < 1000) save(); return; }
     if (polling || document.hidden || Math.floor(Date.now() / 1000) % 2) { ticker(); return; }
     polling = true; try { const r = await api('view'); if (r.ok) setView(r.view); lost = false; } catch { if (!lost) toast('連線中斷，正在重新連線'); lost = true; } polling = false;
   }, 1000);
@@ -770,7 +781,7 @@
       acctBusy = true; say('連線中'); let ok = false; try { await acct[how](n, p); ok = true; if (how === 'login') await meet(true, true); } catch (m) { if (ok) acct.out(); ok = false; say(typeof m === 'string' ? m : '連不上雲端，請稍後再試'); } finally { acctBusy = false; }
       if (!ok || fork) return; if (!W) return startForm(); if (panel && panel.t === 'acct') { toast(how === 'join' ? '帳號建好了，進度會自動保存' : '登入成功'); await DO.pushNow(); }
     },
-    async takeSave(which) { const f = fork; if (!f) return; fork = null; if (which === 'cloud') { acct.saw(f.at, f.w.saved || f.w.now); adopt(f.w); toast('已換成雲端的進度'); return; } acct.saw(f.at, 0); if (!W) play(saved); show(null); await DO.pushNow(); },
+    async takeSave(which) { const f = fork; if (!f) return; fork = null; if (which === 'cloud') { acct.saw(f.at, f.w.saved || f.w.now); await adopt(f.w); toast('已換成雲端的進度'); return; } acct.saw(f.at, 0); if (!W) await play(saved); show(null); await DO.pushNow(); },
     cut() { show({ t: 'report', box: 'rank', by: 'cut' }); }, calmdown() { $('siren').hidden = true; }, flee() { $('siren').hidden = true; DO.open('center'); $('body').querySelector('[data-do="fly"]')?.scrollIntoView({ block: 'center' }); },
     async send() {
       document.activeElement?.blur(); const t = V.map.find(o => o.id === target);
@@ -1029,6 +1040,24 @@
     g.font = '700 13px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const a = g.measureText(tag).width + 10, b = g.measureText(s).width + 14, l = x - (a + b + 3) / 2;
     g.fillStyle = '#2a1512'; g.strokeStyle = '#e2bd6a'; g.lineWidth = 1.8; g.beginPath(); g.roundRect(l, y - 10, a, 20, 4); g.fill(); g.stroke(); g.fillStyle = '#f0d080'; g.fillText(tag, l + a / 2, y + .8); label(l + a + 3 + b / 2, y, s, c);
   }
+  /* 地圖上的名牌與「約多少」：靠太近時自動錯開，不互相蓋住。每次更新資料才重排，移動地圖時不會跳動 */
+  let tags = { v: null, at: {} };
+  function tagsAt(objs) {
+    if (tags.v === V) return tags.at; g.font = '700 13px "Noto Sans TC",sans-serif'; const wide = s => g.measureText(s).width + 14, at = {}, put = [], h = V.goal.hub, q = A.P(h.x, h.y), me = objs.find(o => o.me), old = tags.at;
+    if (V.stage) put.push([q[0] - 72, q[1] - 12, 144, 70]); else put.push([q[0] - 38, q[1] + (V.goal.hold || V.goal.won ? 47 : 23), 76, 22]);
+    if (me) { const p = A.P(me.x, me.y); put.push([p[0] - 17, p[1] - 98, 34, 44], [p[0] - 42, p[1] - 50, 84, 60]); }
+    const fit = (id, x, y, w, moves) => {
+      let best = null, low = 1e9; for (const [dx, dy] of moves) { const l = x + dx - w / 2, t = y + dy - 11; let n = (Math.abs(dx) + Math.abs(dy)) * 3 - (old[id] && old[id][2] === dx && old[id][3] === dy ? 12 : 0); for (const b of put) { const a = Math.min(l + w, b[0] + b[2]) - Math.max(l, b[0]), c = Math.min(t + 22, b[1] + b[3]) - Math.max(t, b[1]); if (a > 0 && c > 0) n += 200 + a * c; } if (n < low) { low = n; best = [x + dx, y + dy, dx, dy]; } }
+      put.push([best[0] - w / 2, best[1] - 11, w, 22]); at[id] = best;
+    };
+    const N = [[0, 0], [0, 12], [0, -14], [0, 22], [26, 0], [-26, 0], [26, 14], [-26, 14], [0, -28], [40, -14], [-40, -14], [0, -42]], T = [[0, 0], [0, -12], [0, 14], [24, 0], [-24, 0], [0, -24], [24, -14], [-24, -14], [0, 28], [38, 14], [-38, 14]];
+    const l = [...objs].sort((a, b) => !!b.me - !!a.me || !!b.lord - !!a.lord || a.y + a.x - b.y - b.x || a.x - b.x);
+    for (const o of l) { const p = A.P(o.x, o.y); fit(o.id, p[0], p[1] + 34, o.lord ? g.measureText(o.liege ? '臣' : '領主').width + 13 + wide(nameOf(o)) : wide(nameOf(o)), o.me ? [[0, 0]] : N); }
+    for (const o of l) if (!o.me && intel(o.id)) { const p = A.P(o.x, o.y); fit('$' + o.id, p[0], p[1] - 50, wide(intel(o.id).bad ? '打不贏' : `約 ${fatNow(o.id)}`), T); }
+    tags = { v: V, at }; return at;
+  }
+  const small = (o, p) => { const n = o.mine ? 'mine' : o.camp ? A.camp(o.camp) : townArt(o); if (V.stage || o.me) return A.blit(g, n, ...p); g.save(); g.translate(p[0], p[1]); g.scale(.82, .82); A.blit(g, n, 0, 0); g.restore(); };
+  const nameOf = o => o.lord ? `${o.flag && !o.liege ? '⚑ ' : ''}${o.name}` : o.mine ? '鈾礦營地' : o.camp ? `狼穴 ${o.camp}` : `${o.name} ${o.pop}`;
   function sea(t) {
     g.setTransform(ratio, 0, 0, ratio, 0, 0); g.fillStyle = '#2b4650'; g.fillRect(0, 0, cv.w, cv.h); const c = cam[scene], r = A.R(5); g.lineCap = 'round';
     for (let i = 0; i < 46; i++) { const m = (a, n) => ((a % n) + n) % n, x = m(r() * 900 - c.x * c.z * .6, cv.w + 80) - 40, y = m(r() * 1100 - c.y * c.z * .6, cv.h + 40) - 20, k = Math.sin(t / 1400 + i) * 5; g.beginPath(); g.moveTo(x - 12 - k, y); g.quadraticCurveTo(x, y - 5, x + 12 + k, y); g.strokeStyle = i % 3 ? '#3b5a64' : '#5d7c84'; g.lineWidth = 2.4; g.stroke(); }
@@ -1195,14 +1224,14 @@
     const stand = list => { for (const [p, o, dx = 0, dy = 0] of list) {
       if (typeof o === 'string') { A.blit(g, o, p[0] + dx, p[1] + dy); continue; }
       if (panel && panel.t === 'target' && target === o.id) { g.beginPath(); g.ellipse(p[0], p[1], 62, 31, 0, 0, 7); g.fillStyle = 'rgba(255,240,200,.3)'; g.fill(); g.strokeStyle = '#f0d080'; g.lineWidth = 3; g.stroke(); }
-      A.blit(g, o.mine ? 'mine' : o.camp ? A.camp(o.camp) : townArt(o), ...p); if (o.rad > now()) fallout(p[0], p[1], 78, t); if (o.hp < E.KEEP) blaze(p[0], p[1] + 8, 1 - o.hp / E.KEEP, .52, t + o.x * 731);
+      small(o, p); if (o.rad > now()) fallout(p[0], p[1], 78, t); if (o.hp < E.KEEP) blaze(p[0], p[1] + 8, 1 - o.hp / E.KEEP, .52, t + o.x * 731);
     } };
     stand(hid); if (V.stage < 2) closed(); if (V.stage) mist(t); stand(lit); // 先蓋暗關閉與未開放的區域，再畫開放中的村莊與樹，邊界旁的屋頂才不會被切掉
     { const h = V.goal.hub, p = A.P(h.x, h.y); if (Math.abs(p[0] - c.x) < hw + 200 && Math.abs(p[1] - 260 - c.y) < hh + 400) holy(p[0], p[1], t); }
-    for (const o of objs) { const p = A.P(o.x, o.y), h = V.goal.hub, q = A.P(h.x, h.y); if (Math.abs(p[0] - q[0]) < 130 && p[1] < q[1] + 60 && p[1] > q[1] - 480 || o.me) { if (o.me) myRing(p[0], p[1]); A.blit(g, o.mine ? 'mine' : o.camp ? A.camp(o.camp) : townArt(o), ...p); if (o.me && o.hp < E.KEEP) blaze(p[0], p[1] + 8, 1 - o.hp / E.KEEP, .52, t + o.x * 731); } } // 村莊一律在聖光前面
+    for (const o of objs) { const p = A.P(o.x, o.y), h = V.goal.hub, q = A.P(h.x, h.y); if (Math.abs(p[0] - q[0]) < 130 && p[1] < q[1] + 60 && p[1] > q[1] - 480 || o.me) { if (o.me) myRing(p[0], p[1]); small(o, p); if (o.me && o.hp < E.KEEP) blaze(p[0], p[1] + 8, 1 - o.hp / E.KEEP, .52, t + o.x * 731); } } // 村莊一律在聖光前面
     for (const o of objs) if (o.prot > now()) { const p = A.P(o.x, o.y); bubble(p[0], p[1] + 2, 66, cam.map.z, t); } // 保護中的村莊包在泡泡裡
     if (V.stage) { const h = V.goal.hub, p = A.P(h.x, h.y); sign(p[0], p[1], ['王座之丘', '#d9ad4f', '#221a12'], [`開放倒數 ${countdown(opensAt(0))}`, '#221a12', '#f0d99a'], [`要集滿 ${V.goal.of} 面王旗`, '#221a12', '#f0d99a']); } else { const h = V.goal.hub, p = A.P(h.x, h.y), mine = V.goal.hold || V.goal.won; g.beginPath(); g.ellipse(p[0], p[1], 66 + Math.sin(t / 600) * 4, 33 + Math.sin(t / 600) * 2, 0, 0, 7); g.strokeStyle = '#f0c860'; g.lineWidth = 4; g.stroke(); if (!mine) A.blit(g, A.build('tower', 4, 1), p[0], p[1]); label(p[0], p[1] + (mine ? 58 : 34), '王座之丘', '#d9ad4f', '#221a12'); if (!mine && V.goal.flags < V.goal.of) label(p[0], p[1] + 57, `集滿王旗才能進入 ${V.goal.flags}/${V.goal.of}`, '#221a12', '#f0d99a'); }
-    for (const o of objs) { const p = A.P(o.x, o.y); if (o.hp < E.KEEP) mini(p[0], p[1] + 49, o.hp / E.KEEP, hpColor(o.hp)); if (o.lord) crest(p[0], p[1] + 34, `${o.flag && !o.liege ? '⚑ ' : ''}${o.name}`, o.liege ? '#1f6f62' : o.flag ? '#4a4038' : '#7d1f1a', o.liege ? '臣' : '領主'); else label(p[0], p[1] + 34, o.mine ? '鈾礦營地' : o.camp ? `狼穴 ${o.camp}` : `${o.name} ${o.pop}`, o.me ? '#2f4a66' : o.mine ? '#4b7a16' : o.camp ? '#4a4038' : o.kin ? '#1f6f62' : o.npc ? '#e6d7b0' : '#7d1f1a', o.npc && !o.kin ? '#221a12' : '#fff'); if (fights.some(f => f.at.id === o.id)) continue; if (!o.me && intel(o.id)) { const f = fatNow(o.id), bad = intel(o.id).bad; if (bad) label(p[0], p[1] - 50, '打不贏', '#7d1f1a'); else { A.sheep(g, p[0] + 40, p[1] + 12, f < 80 ? .8 : f < 200 ? 1.1 : f < 450 ? 1.5 : 1.9, {}); label(p[0], p[1] - 50, `約 ${f}`, f >= 200 ? '#d9ad4f' : '#eee4cd', '#221a12'); } } }
+    const tag = tagsAt(open); for (const o of objs) { const p = A.P(o.x, o.y), n = tag[o.id], m = tag['$' + o.id] || [p[0], p[1] - 50]; if (o.hp < E.KEEP) mini(n[0], n[1] + 15, o.hp / E.KEEP, hpColor(o.hp)); if (o.lord) crest(n[0], n[1], nameOf(o), o.liege ? '#1f6f62' : o.flag ? '#4a4038' : '#7d1f1a', o.liege ? '臣' : '領主'); else label(n[0], n[1], nameOf(o), o.me ? '#2f4a66' : o.mine ? '#4b7a16' : o.camp ? '#4a4038' : o.kin ? '#1f6f62' : o.npc ? '#e6d7b0' : '#7d1f1a', o.npc && !o.kin ? '#221a12' : '#fff'); if (fights.some(f => f.at.id === o.id)) continue; if (!o.me && intel(o.id)) { const f = fatNow(o.id), bad = intel(o.id).bad; if (bad) label(m[0], m[1], '打不贏', '#7d1f1a'); else { A.sheep(g, p[0] + 40, p[1] + 12, f < 80 ? .8 : f < 200 ? 1.1 : f < 450 ? 1.5 : 1.9, {}); label(m[0], m[1], `約 ${f}`, f >= 200 ? '#d9ad4f' : '#eee4cd', '#221a12'); } } }
     for (let i = fights.length; i--;) if (t - fights[i].t > FIGHT) fights.splice(i, 1);
     for (const m of [...V.far, ...V.aid, ...V.m, ...V.inc]) { let a = V.map.find(o => o.id === m.from), b = goal(m); if (!a || !b) continue; if (m.back) [a, b] = [b, a]; const k = Math.max(0, Math.min(1, (now() - m.s) / (m.end - m.s))), p = A.P(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k); if (m.back && fights.some(f => f.from.id === m.from && f.at.id === m.to)) continue; const u = m.foe && !m.far ? 'sword' : ['chariot', 'siege', 'ram', 'sword', 'spear', 'archer', 'dog'].find(q => m.u[q]); A.figure(g, troopArt(u || 'sword', (m.foe || m.far || m.aid) && (V.map.find(o => o.id === m.from).rk || {})), calm ? 'i' : Math.floor(t / 100) % 6, p[0], p[1], b.x - a.x, b.y - a.y, m.far ? 1.15 : 1.5); label(p[0], p[1] - (m.far ? 42 : 50), clock(m.end - now()), m.far ? '#f0d99a' : m.foe ? '#7d1f1a' : m.aid ? '#1f6f62' : '#221a12', m.far ? '#221a12' : '#fff'); }
     { const o = objs.find(o => o.me); if (o) { const p = A.P(o.x, o.y); here(p[0], p[1], t); } }
