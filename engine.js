@@ -91,7 +91,7 @@
   const MINE = { n: 4, top: 3, gap: 10, men: 34, lv: 4 };
   const WOLF = { name: '野狼', atk: 0, df: 7, dm: 6, sp: 0, cap: 0, up: 0 };
   const UIDS = Object.keys(UNIT);
-  const KIND = { raid: '掠奪', assault: '圍攻', scout: '偵察', aid: '支援' };
+  const KIND = { raid: '掠奪', assault: '圍攻', scout: '偵察', aid: '支援', muster: '集結' };
 
   // fx 是效果與幅度，同一種效果相加；at 研究地點、need 前置技術
   const TECH = {
@@ -422,8 +422,8 @@
   function soldiers(w, v) {
     let n = 0;
     for (const u of UIDS) n += (v.u[u] || 0) * UNIT[u].up;
-    for (const m of w.m) if (m.from === v.id) for (const u in m.u) n += m.u[u] * UNIT[u].up;
-    if (!v.npc) for (const g of posted(w, v)) for (const u in g.u) n += g.u[u] * UNIT[u].up; // 駐守在盟友那裡的，一樣佔人口、吃自己的糧
+    for (const m of w.m) { if (m.from === v.id) for (const u in m.u) n += m.u[u] * UNIT[u].up; for (const g of m.with || []) if (g.from === v.id) n += popOf(g.u); }
+    for (const g of posted(w, v)) for (const u in g.u) n += g.u[u] * UNIT[u].up; // 駐守在盟友那裡的，一樣佔人口、吃自己的糧
     return n;
   }
   function popUsed(w, v) {
@@ -619,7 +619,7 @@
   function climb(w, t, mercy) {
     const from = w.league, to = w.league = w.stage = from - 1, list = order(w, from), pass = list.filter((v, i) => i < PASS[to] || mercy && !v.npc), all = Object.values(w.v);
     // 路上的部隊立刻回村，村莊都要搬了；王座圍攻照常
-    for (const m of w.m) { const h = w.v[m.from]; if (m.wave || !h) continue; if (!m.host) for (const u in m.u) h.u[u] = (h.u[u] || 0) + Math.max(0, m.u[u] - (m.lent && m.lent[u] || 0)); if (m.back && m.loot) RES.forEach((r, i) => { h.r[r] = Math.max(h.r[r], Math.min(cap(h), h.r[r] + m.loot[i])); }); if (m.back && m.ore) h.ore = (h.ore || 0) + m.ore; dirty(h); }
+    for (const m of w.m) { const h = w.v[m.from]; if (m.wave || !h) continue; if (!m.host) for (const u in m.u) h.u[u] = (h.u[u] || 0) + Math.max(0, m.u[u] - (m.lent && m.lent[u] || 0)); for (const g of m.with || []) { const o = w.v[g.from]; if (o) { for (const u in g.u) o.u[u] = (o.u[u] || 0) + g.u[u]; dirty(o); } } if (m.back && m.loot) RES.forEach((r, i) => { h.r[r] = Math.max(h.r[r], Math.min(cap(h), h.r[r] + m.loot[i])); }); if (m.back && m.ore) h.ore = (h.ore || 0) + m.ore; dirty(h); }
     w.m = w.m.filter(m => m.wave); for (const v of all) if (v.aid) { for (const g of v.aid) { const h = w.v[g.from]; if (h) { for (const u in g.u) h.u[u] = (h.u[u] || 0) + g.u[u]; dirty(h); } } delete v.aid; }
     for (const n of w.nk || []) { const h = w.v[n.from]; if (h && !h.npc) h.nuke = 1; } w.nk = [];
     // 領主、晉級的村莊、少數狼穴與礦坑跟著搬，其餘淘汰
@@ -875,12 +875,13 @@
       let t = now, ev = null;
       for (const m of w.m) if (m.end <= t) { t = m.end; ev = { m }; }
       for (const id in w.p) { const p = w.p[id], n = p.out ? Infinity : p.npc ? p.next : p.trek ? p.trek.end : Math.min(p.hold ? p.hold.next : p.host || Infinity, p.won ? Infinity : p.foray || (p.foray = w.now + hours(w, FORAY.gap))); if (n <= t) { t = n; ev = { p }; } }
+      for (const id in w.p) { const p = w.p[id]; if (p.muster && !p.out && !coming(w, p).length && w.now <= t) { t = w.now; ev = { g: p }; } }
       for (const n of w.nk || []) if (n.end <= t) { t = n.end; ev = { n }; }
       if (w.social == null) w.social = Math.max(w.now, (w.epic || w.now) + hours(w, CLAN.first)); if (w.social <= t) { t = w.social; ev = { s: 1 }; }
       if (w.league && opensAt(w, w.league - 1) <= t) { t = opensAt(w, w.league - 1); ev = { c: 1 }; } // 同時發生時先晉級
       if (!ev) break;
       w.now = Math.max(w.now, t);
-      if (ev.c) { climb(w, t, t < (w.grace || 0)); if (w.over) break; } else if (ev.s) society(w, t); else if (ev.n) burst(w, ev.n, t); else if (ev.m) arrive(w, ev.m, t); else if (ev.p.npc) think(w, ev.p, t); else reign(w, ev.p, t);
+      if (ev.c) { climb(w, t, t < (w.grace || 0)); if (w.over) break; } else if (ev.g) depart(w, ev.g, t); else if (ev.s) society(w, t); else if (ev.n) burst(w, ev.n, t); else if (ev.m) arrive(w, ev.m, t); else if (ev.p.npc) think(w, ev.p, t); else reign(w, ev.p, t);
     }
     w.now = Math.max(w.now, now); post(w);
   }
@@ -961,7 +962,9 @@
 
   /* ---------- 同盟：電腦村莊自己組隊、打仗、背叛，也會拉玩家入盟。領主不參加 ----------
      w.clans[id] = { id, name, head, at, foe, until }；電腦記在 v.clan，玩家記在 p.clan。每 CLAN.step 小時由 tick 叫一次 society */
-  const CLAN = { step: 6, first: 36, max: 7, size: 6, near: 9, war: 48, invite: 48, plea: 36, vex: 20, stab: 120, aid: .35, stay: 6 };
+  const CLAN = { step: 6, first: 36, max: 7, size: 6, near: 9, war: 48, invite: 48, plea: 36, vex: 20, stab: 120, aid: .35, stay: 6, team: 3, few: 3, far: 1, rest: 6 };
+  // 盟友參加集結與支援的意願，照個性：go 是願意的機率、share 是集結時派出幾成攻擊部隊、mad 是對玩家反感到多少就不來
+  const JOIN = { rash: { go: .95, share: .65, mad: -1.2 }, fight: { go: .95, share: .6, mad: -1.2 }, wise: { go: .85, share: .5, mad: -.9 }, farm: { go: .7, share: .4, mad: -.9 }, sly: { go: .65, share: .35, mad: -.6 } };
   const CLAN_NAMES = ['鐵砧盟', '麥穗會', '狼煙盟', '渡鴉旗', '灰塔盟', '金橡盟', '赤潮會', '北風盟', '鹿角會', '白鹽盟', '銅鐘會', '夜火盟', '石橋盟', '銀葉會', '雷鼓盟', '長河會'];
   const clanOf = (w, o) => { const id = o && o.owner && (o.npc ? o.clan : w.p[o.owner].clan); return id && w.clans && w.clans[id] || null; };
   const kin = (w, a, b) => { const c = clanOf(w, a); return !!c && c === clanOf(w, b); };
@@ -999,13 +1002,42 @@
     const go = (v.aid || []).filter(pick); if (!go.length) return; v.aid = v.aid.filter(g => !go.includes(g)); if (!v.aid.length) delete v.aid;
     for (const g of go) { const h = w.v[g.from]; if (h && count(g.u)) w.m.push({ id: 'm' + w.id++, from: h.id, to: v.id, u: g.u, kind: 'aid', s: t, end: t + travelMs(w, v, h, g.u, h), back: true, at: { x: v.x, y: v.y }, loot: null }); }
   }
-  /** 有人朝玩家出兵：附近的盟友派一部分守軍趕來，趕不上就不派。王座之丘外人進不去 */
+  /** 幫 v 防守的隊伍：駐守的加上路上的，不含 v 自己；連 v 最多 CLAN.team 隊 */
+  const guests = (w, v) => new Set([...(v.aid || []).filter(g => !g.join).map(g => g.from), ...w.m.filter(m => m.kind === 'aid' && m.to === v.id && !m.back && !m.join).map(m => m.from)]);
+  /** 有人朝玩家或玩家的盟友出兵：附近的盟友照個性派一部分守軍趕來，趕不上就不派。盟友被打時留一個位置給玩家。王座之丘外人進不去 */
   function succor(w, p, t) {
-    const v = w.v[p.v], m = w.m[w.m.length - 1], c = clanOf(w, v); if (!c || p.hold || p.trek || !m || m.to !== v.id || rnd(w) > .7) return;
-    for (const q of crowdOf(w, c).filter(q => q.npc && q.tier > 1 && feel(w, q, p, t) > -.5).sort((a, b) => dist(a, v) - dist(b, v))) {
+    const v = w.v[p.v], m = w.m[w.m.length - 1], c = clanOf(w, v); if (!c || p.hold || p.trek || !m || m.to !== v.id) return; const got = guests(w, v), room = CLAN.team - 1 - (v.npc ? 1 : 0);
+    for (const q of crowdOf(w, c).filter(q => q.npc && q !== v && q.id !== m.from && q.tier > 1 && (v.npc || feel(w, q, p, t) > JOIN[q.mood].mad)).sort((a, b) => dist(a, v) - dist(b, v))) {
+      if (got.size >= room) return; if (got.has(q.id) || rnd(w) > JOIN[q.mood].go) continue;
       const u = {}; for (const k of ['spear', 'archer', 'sword']) { const n = Math.floor((q.u[k] || 0) * CLAN.aid); if (n) u[k] = n; } if (count(u) < 3) continue; const end = t + travelMs(w, q, v, u, q); if (end >= m.end) continue;
-      for (const k in u) q.u[k] -= u[k]; dirty(q); w.m.push({ id: 'm' + w.id++, from: q.id, to: v.id, u, kind: 'aid', s: t, end, back: false, loot: null }); react(w, q, p, 'aid', t); return;
+      for (const k in u) q.u[k] -= u[k]; dirty(q); w.m.push({ id: 'm' + w.id++, from: q.id, to: v.id, u, kind: 'aid', s: t, end, back: false, loot: null }); got.add(q.id); if (!v.npc) react(w, q, p, 'aid', t);
     }
+  }
+  /* 集結：玩家挑目標和自己的兵，願意來的盟友挑最多 CLAN.team - 1 隊，照個性派出攻擊部隊，先走到發起的玩家那裡，到齊後合成一隊出發。
+     p.muster = { id, to, u, s }。路上的盟友是 kind 'aid' 帶 join，到了放在 v.aid 也帶 join，只等出發、不參加防守（防守另有三隊上限）；出發後放在行軍的 with */
+  const coming = (w, p) => w.m.filter(m => m.join && p.muster && m.join === p.muster.id && !m.back), joined = (w, p) => (w.v[p.v].aid || []).filter(g => p.muster && g.join === p.muster.id);
+  /** 每位盟友這次能不能來：u 會派的兵、ms 走到這裡多久；不能來時 why 是原因 */
+  function levy(w, p, t) {
+    const me = w.v[p.v], c = clanOf(w, me); if (!c) return [];
+    return crowdOf(w, c).filter(q => q.npc).map(q => {
+      const J = JOIN[q.mood], u = {}; for (const k of ['sword', 'ram']) { const n = Math.floor((q.u[k] || 0) * J.share); if (n) u[k] = n; } const n = count(u), ms = n ? travelMs(w, q, me, u, q) : 0;
+      const why = (q.rest || 0) > t ? 'rest' : safe(w, w.p[q.owner], t) ? 'safe' : feel(w, q, p, t) < J.mad || hash(w.seed + Math.floor(t / hours(w, CLAN.rest)), +q.id.slice(1), 91) > J.go ? 'no' : n < CLAN.few ? 'few' : ms > hours(w, CLAN.far) || !reach(w, q, me, t) ? 'far' : '';
+      return { id: q.id, u, ms, why, until: why === 'rest' ? q.rest : 0, atk: Math.round(power(u, q).all) };
+    });
+  }
+  /** 取消集結，到了的和路上的盟友都回家 */
+  function disband(w, p, t, text) {
+    const me = w.v[p.v], l = coming(w, p), id = p.muster.id; for (const m of l) { const a = w.v[m.from], k = Math.max(0, Math.min(1, (t - m.s) / (m.end - m.s || 1))); turnBack(w, m, t, { x: a.x + (me.x - a.x) * k, y: a.y + (me.y - a.y) * k }); }
+    home(w, me, t, g => g.join === id); p.muster = null; dirty(me); if (text) report(w, p.id, note(me, text));
+  }
+  /** 沒有盟友還在路上，或玩家按了現在出發：到了的合成一隊；沒趕到的折返 */
+  function depart(w, p, t) {
+    const me = w.v[p.v], g = p.muster, to = w.v[g.to]; settle(w, me, t); const u = {}; for (const k in g.u) { const n = Math.min(g.u[k], me.u[k] || 0); if (n > 0) u[k] = n; }
+    const men = joined(w, p).filter(q => w.v[q.from] && count(q.u)), bad = !men.length ? '盟友沒有到' : !to ? '目標已經不在了' : checkSend(w, p, me, { to: g.to, kind: 'raid', units: u }) || (kin(w, me, to) ? '對方成了你的盟友' : p.hold || p.trek ? '你正在守王座' : '');
+    if (bad) { disband(w, p, t, `集結取消：${bad}。盟友的部隊各自回家。`); return bad; }
+    me.aid = me.aid.filter(q => !men.includes(q)); if (!me.aid.length) delete me.aid; launch(w, p, me, { to: g.to, kind: 'raid', units: u }); const m = w.m[w.m.length - 1];
+    m.with = men.map(q => ({ from: q.from, u: q.u })); m.s = t; m.end = t + Math.max(travelMs(w, me, to, u, me), ...men.map(q => travelMs(w, me, to, q.u, w.v[q.from]))); // 走得最慢的決定全隊速度
+    for (const q of men) w.p[w.v[q.from].owner].prot = 0; news(w, t, 'war', `${me.name}集結${clanOf(w, me).name}，出兵攻打${to.name}`, me, to); disband(w, p, t); return '';
   }
   /** 盟友替被玩家打的村莊出頭：全盟合計隔 vex 小時才一次 */
   function avenge(w, v, by, t) {
@@ -1097,7 +1129,7 @@
     const share = a.all > 0 ? a.mount / a.all : 0, one = x => x.df * (1 - share) + x.dm * share;
     if (v.camp) return v.wolf * one(WOLF) + flat(v);
     let d = 0; for (const u in v.u) d += v.u[u] * one(baseOf(v, u)) * arm(v, u, 'Def') * rankOf(v, u);
-    d *= defMul(v) * (1 + guard(v) / 100); for (const g of v.aid || []) for (const u in g.u) d += g.u[u] * one(g.q[u]); return d + flat(v); // 盟友援軍照他們自己的數值
+    d *= defMul(v) * (1 + guard(v) / 100); for (const g of v.aid || []) if (!g.join) for (const u in g.u) d += g.u[u] * one(g.q[u]); return d + flat(v); // 盟友援軍照他們自己的數值
   }
   /** 行軍時間：距離除以最慢兵種的速度。玩家出兵與打玩家的敵軍（含領主征討、王座圍攻）、電腦互打都用這一個，不可另設 */
   function travelMs(w, a, b, units, v) {
@@ -1139,6 +1171,7 @@
   const guess = (i, now, speed) => Math.min(Math.max(i.top, i.left) * 1.15, i.left + (i.gain == null ? 4 * speed : i.gain) * (now - i.t) / 60000);
   /** 折返；at 是交戰的地點，對方之後飛走，回程仍從原地出發 */
   function turnBack(w, m, t, at = { x: w.v[m.to].x, y: w.v[m.to].y }) {
+    for (const g of m.with || []) { const h = w.v[g.from]; if (h && count(g.u)) w.m.push({ id: 'm' + w.id++, from: h.id, to: m.to, u: g.u, kind: 'raid', s: t, end: t + travelMs(w, at, h, g.u, h), back: true, at, loot: g.loot || null }); } delete m.with; // 集結的盟友從戰場直接回自己家
     if (!count(m.u)) { w.m.splice(w.m.indexOf(m), 1); return; }
     const h = w.v[m.from]; m.back = true; m.at = at; m.s = t; m.end = t + travelMs(w, at, h, m.u, h);
   }
@@ -1151,39 +1184,44 @@
       w.m.splice(w.m.indexOf(m), 1); return;
     }
     if (m.kind === 'aid') {
-      settle(w, v, t); dirty(v); const p = w.p[home.owner], ours = p && !p.npc;
+      settle(w, v, t); dirty(v); const p = w.p[home.owner], ours = p && !p.npc, host = w.p[v.owner];
+      if (m.join && (!host.muster || host.muster.id !== m.join || !kin(w, home, v))) return turnBack(w, m, t);
       if (ours && (!kin(w, home, v) || w.p[v.owner].hold)) { report(w, p.id, note(home, `${v.name}${kin(w, home, v) ? '正在守王座，外人進不去' : '已經不是你的盟友'}，援軍折返。`)); return turnBack(w, m, t); }
       w.m.splice(w.m.indexOf(m), 1); const q = Object.fromEntries(Object.keys(m.u).map(u => { const x = statOf(home, u); return [u, { df: x.df, dm: x.dm }]; })), g = ours && (v.aid || []).find(g => g.from === home.id);
-      if (g) { for (const u in m.u) g.u[u] = (g.u[u] || 0) + m.u[u]; Object.assign(g.q, q); } else (v.aid ||= []).push({ from: home.id, u: m.u, q, end: ours ? 0 : t + hours(w, CLAN.stay) }); return;
+      if (g) { for (const u in m.u) g.u[u] = (g.u[u] || 0) + m.u[u]; Object.assign(g.q, q); } else (v.aid ||= []).push({ from: home.id, u: m.u, q, end: ours || m.join ? 0 : t + hours(w, CLAN.stay), ...(m.join ? { join: m.join } : {}) }); return;
     }
     if (m.wave && !(w.p[v.owner].hold)) { w.m.splice(w.m.indexOf(m), 1); return; }
     settle(w, v, t); dirty(home); dirty(v);
     const me = w.p[home.owner], foe = v.owner ? w.p[v.owner] : null, base = { from: home.name, to: v.name, fromId: home.id, toId: v.id, kind: m.kind, ta: spot(v) };
     if (m.kind === 'scout') return scout(w, m, home, v, me, foe, base, t);
     if (foe && safe(w, foe, t)) { report(w, me.id, { ...base, type: 'note', text: '對方仍在保護期，部隊折返。' }); return turnBack(w, m, t); }
-    const road = m.end - m.s, sent = { ...m.u }, shot = m.u.siege && flying(home) ? flak(w, v, m.u) : 0, a = power(m.u, home), A = a.all * (.93 + rnd(w) * .14), D = defence(v, a);
+    const team = (m.with || []).filter(g => w.v[g.from]).map(g => ({ g, h: w.v[g.from], u: { ...g.u } })), carry = () => capacity(home, m.u) + team.reduce((n, q) => n + capacity(q.h, q.g.u), 0); for (const q of team) settle(w, q.h, t);
+    const road = m.end - m.s, sent = { ...m.u }, shot = m.u.siege && flying(home) ? flak(w, v, m.u) : 0, a = power(m.u, home); for (const q of team) { const b = power(q.g.u, q.h); for (const k in a) a[k] += b[k]; }
+    const A = a.all * (.93 + rnd(w) * .14), D = defence(v, a);
     const win = A > D, x = Math.pow(Math.min(A, D) / Math.max(A, D, 1), 1.5), raid = m.kind === 'raid', lf = raid ? 1 / (1 + x) : 1, wf = raid ? x / (1 + x) : x;
-    const guard = v.camp ? { wolf: Math.round(v.wolf) } : { ...v.u }, room = capacity(home, m.u), lostA = lose(w, m.u, (win ? wf : lf) * (1 - fx(home, 'heal'))); if (shot) lostA.siege = (lostA.siege || 0) + shot;
+    const guard = v.camp ? { wolf: Math.round(v.wolf) } : { ...v.u }, sent0 = capacity(home, m.u), room = carry(), lostA = lose(w, m.u, (win ? wf : lf) * (1 - fx(home, 'heal'))); if (shot) lostA.siege = (lostA.siege || 0) + shot;
+    for (const q of team) { q.lost = lose(w, q.g.u, (win ? wf : lf) * (1 - fx(q.h, 'heal'))); dirty(q.h); } const fell = popOf(lostA) + team.reduce((n, q) => n + popOf(q.lost), 0);
     let lostD;
-    if (v.camp) { const f = win ? 1 : wf, n = Math.round(v.wolf * f); v.wolf -= v.wolf * f; lostD = n ? { wolf: n } : {}; } else lostD = win ? lose(w, v.u, lf * (1 - fx(v, 'heal'))) : holdLoss(w, v.u, wf * (1 - fx(v, 'heal')), popOf(lostA));
-    const aid = (v.aid || []).map(g => ({ id: g.from, u: { ...g.u }, lost: win ? lose(w, g.u, lf) : holdLoss(w, g.u, wf, popOf(lostA)) })); for (const g of v.aid || []) dirty(w.v[g.from]); if (v.aid) { v.aid = v.aid.filter(g => count(g.u)); if (!v.aid.length) delete v.aid; }
+    if (v.camp) { const f = win ? 1 : wf, n = Math.round(v.wolf * f); v.wolf -= v.wolf * f; lostD = n ? { wolf: n } : {}; } else lostD = win ? lose(w, v.u, lf * (1 - fx(v, 'heal'))) : holdLoss(w, v.u, wf * (1 - fx(v, 'heal')), fell);
+    const aid = (v.aid || []).filter(g => !g.join).map(g => ({ id: g.from, u: { ...g.u }, lost: win ? lose(w, g.u, lf) : holdLoss(w, g.u, wf, fell) })); for (const g of v.aid || []) dirty(w.v[g.from]); if (v.aid) { v.aid = v.aid.filter(g => count(g.u)); if (!v.aid.length) delete v.aid; }
     const pals = aid.map(g => w.v[g.id]).filter(h => h && !h.npc && h !== home);
     const worth = l => Object.keys(l).reduce((s, u) => s + l[u] * (u === 'wolf' ? 1 : UNIT[u].up), 0);
-    me.stat.off += worth(lostD); if (foe) foe.stat.def += worth(lostA);
-    let loot = null, broke = null, took = 0, left = 0, more = 0, bulk = 0; const alive = count(m.u) > 0;
+    me.stat.off += worth(lostD); if (foe) foe.stat.def += fell;
+    let loot = null, broke = null, took = 0, left = 0, more = 0, bulk = 0; const alive = count(m.u) > 0 || team.some(q => count(q.g.u));
     if (win) {
-      left = Math.floor(capacity(home, m.u) * plunder(w, home, v, m, t)); const safe = v.camp ? 0 : hidden(v), avail = RES.map(r => Math.max(0, Math.floor((v.r[r] - safe) * glowing(v, t)))), sum = total(avail) - avail[FOOD], f = sum ? Math.min(1, left / sum) : 0;
+      left = Math.floor(carry() * plunder(w, home, v, m, t)); const safe = v.camp ? 0 : hidden(v), avail = RES.map(r => Math.max(0, Math.floor((v.r[r] - safe) * glowing(v, t)))), sum = total(avail) - avail[FOOD], f = sum ? Math.min(1, left / sum) : 0;
       loot = avail.map((n, i) => i === FOOD ? left > 0 ? n : 0 : Math.floor(n * f)); bulk = total(loot) - loot[FOOD]; RES.forEach((r, i) => { v.r[r] -= loot[i]; }); took = total(loot); more = Math.round(loot[FOOD] * (SPOIL - 1)); m.loot = loot.map((n, i) => n + (i === FOOD ? more : 0));
-      me.stat.raids++; me.stat.loot += took + more; if (foe) foe.stat.lost += took; if (v.camp) me.stat.camps++;
+      if (team.length) { const all = Math.max(1, carry()); for (const q of team) { const k = capacity(q.h, q.g.u) / all; q.g.loot = m.loot.map(n => Math.floor(n * k)); w.p[q.h.owner].stat.loot += total(q.g.loot); } m.loot = m.loot.map((n, i) => n - team.reduce((s, q) => s + q.g.loot[i], 0)); } // 戰利品照活著的部隊載重分
+      const mine = total(m.loot); me.stat.raids++; me.stat.loot += mine; if (foe) foe.stat.lost += took; if (v.camp) me.stat.camps++;
       if (!raid && !v.camp && m.u.siege) broke = smash(w, v, m.u.siege, 1 + fx(home, 'siege'));
       if (!v.npc && !v.camp) dirty(v);
       if (v.mine && !home.npc) { m.ore = Math.min(oreOf(w, v, t), 1 + fx(home, 'ore')); v.dug = Math.max(v.dug, t - hours(w, MINE.gap * MINE.top)) + hours(w, MINE.gap * m.ore); }
     }
     if (alive) learn(w, home, v, { took, room: left, bad: !win }); else if (!home.npc && has(home.intel, v.id)) home.intel[v.id].bad = 1;
-    const r = { ...base, mine: v.mine, ore: m.ore, shot, rk: { a: ranksIn(home, sent), d: ranksIn(v, guard) }, win, sent, lostA, guard, lostD, loot, bulk, room: left || room, broke, aid: aid.length ? aid : undefined };
+    const r = { ...base, mine: v.mine, ore: m.ore, shot, rk: { a: ranksIn(home, sent), d: ranksIn(v, guard) }, win, sent, lostA, guard, lostD, loot, bulk, room: left || room, broke, aid: aid.length ? aid : undefined, with: team.length ? team.map(q => ({ id: q.h.id, name: q.h.name, u: q.u, lost: q.lost, loot: q.g.loot })) : undefined };
     const at = { x: v.x, y: v.y }, dent = win && foe && !foe.hold && !foe.trek ? Math.min(hpOf(v), HIT[raid ? 'raid' : 'assault']) : 0; if (dent) { v.hp = hpOf(v) - dent; if (v.lord) v.sore = t; }
     r.hp = foe ? hpOf(v) : null; r.dent = dent; const down = dent > 0 && v.hp <= 0, flew = down && flee(w, foe, v, m, t); if (down && v.lord) { v.hp = KEEP; v.sore = 0; } // 領主就算沒空地可飛，主堡也修好重來
-    report(w, me.id, { ...r, loot: m.loot || loot, more, flew, type: 'atk', guard: alive ? guard : null, lostD: alive ? lostD : null });
+    report(w, me.id, { ...r, loot: m.loot || loot, more, ...(team.length ? { room: sent0, bulk: m.loot ? total(m.loot) - m.loot[FOOD] : 0, more: 0 } : {}), flew, type: 'atk', guard: alive ? guard : null, lostD: alive ? lostD : null });
     if (foe) report(w, foe.id, { ...r, type: 'def', win: !win });
     for (const h of pals) { report(w, h.owner, { ...r, loot: null, type: 'aid', win: !win }); if (!win) saved(w, w.p[h.owner], v, home, t); } // 派了援軍的玩家也看得到戰報
     if (foe && foe.npc && !me.npc && w.league === 2) { v.wary = t + hours(w, WARY.last); v.anti = a.mount / (a.all || 1); if (v.lord && me.host) me.host = Math.min(me.host, Math.max(t + hours(w, 3), (me.hosted || 0) + hours(w, HOST.rest))); if (!v.lord) { me.heat = { n: heatOf(w, me, t) + 1, t }; me.foray = Math.min(me.foray || 1e15, Math.max(t + hours(w, 1), (me.hit || 0) + hours(w, lull(w, me, t)))); } }
@@ -1384,7 +1422,7 @@
     if (w.m.filter(m => m.from === v.id).length >= 40) return '在外的車隊太多了';
     const g = cleanUnits(a.units); if (!count(g)) return '請選擇部隊';
     for (const u in g) { if (g[u] > (v.u[u] || 0)) return `${titleOf(v, u)}不夠`; if ((a.kind === 'scout') !== !!UNIT[u].scout) return a.kind === 'scout' ? `偵察只能派${titleOf(v, 'dog')}` : `${titleOf(v, 'dog')}只能偵察`; }
-    if (a.kind === 'aid') return !kin(w, v, to) ? '只能支援同盟的盟友' : w.p[to.owner].hold || w.p[to.owner].trek ? '對方正在守王座，外人進不去' : p.hold || p.trek ? '守王座時不能派援軍' : '';
+    if (a.kind === 'aid') return !kin(w, v, to) ? '只能支援同盟的盟友' : w.p[to.owner].hold || w.p[to.owner].trek ? '對方正在守王座，外人進不去' : p.hold || p.trek ? '守王座時不能派援軍' : (q => q.size >= CLAN.team - 1 && !q.has(v.id))(guests(w, to)) ? `已經有 ${CLAN.team - 1} 隊援軍，連${to.name}最多 ${CLAN.team} 隊` : '';
     if (to.owner && a.kind !== 'scout' && safe(w, w.p[to.owner], w.now)) return '對方還在保護期'; if (vassal(to, p) && a.kind !== 'scout') return `${to.name}已向你稱臣`;
     return '';
   }
@@ -1474,6 +1512,15 @@
     /** 把駐守在盟友那裡的援軍叫回來 */
     recall(w, p, v, a) { const o = has(w.v, a.to) ? w.v[a.to] : null; if (!o || !(o.aid || []).some(g => g.from === v.id)) return no('那裡沒有你的援軍'); home(w, o, w.now, g => g.from === v.id); dirty(o); return yes('援軍開始返回'); },
     send(w, p, v, a) { if (a.kind === 'aid') { const e = checkSend(w, p, v, a); if (e) return no(e); launch(w, p, v, a); return yes('援軍出發'); } if (a.kind !== 'scout') a = { ...a, kind: 'raid' }; const e = checkSend(w, p, v, a); if (e) return no(e); const o = w.v[a.to]; if (kin(w, v, o) && a.kind !== 'scout') { if (!a.sure) return no('對方是你的盟友，攻擊會被同盟除名'); leave(w, p, w.now, o); } launch(w, p, v, a); return yes(`${KIND[a.kind]}部隊出發`); },
+    /** 集結：to 與 units 發起；now 現在出發；off 取消 */
+    muster(w, p, v, a) {
+      if (a.off || a.now) { if (!p.muster) return no('目前沒有集結'); if (a.off) { disband(w, p, w.now); return yes('集結取消，盟友回家了'); } if (!joined(w, p).length) return no('盟友還沒有到'); const e = depart(w, p, w.now); return e ? no(e) : yes('集結部隊出發'); }
+      if (!p.clan) return no('先加入同盟才能集結'); if (p.muster) return no('一次只能發起一場集結'); if (p.hold || p.trek) return no('守王座時不能集結');
+      const s = { to: a.to, kind: 'raid', units: a.units }, e = checkSend(w, p, v, s); if (e) return no(e); const to = w.v[a.to]; if (to.camp) return no('集結只能攻打玩家或領主'); if (kin(w, v, to)) return no('不能集結攻打盟友');
+      const can = levy(w, p, w.now).filter(q => !q.why).sort((a, b) => b.atk - a.atk), men = (Array.isArray(a.men) ? can.filter(q => a.men.includes(q.id)) : can).slice(0, CLAN.team - 1); if (!can.length) return no('目前沒有盟友能來'); if (!men.length) return no('至少選一位盟友'); const id = 'g' + w.id++; p.muster = { id, to: to.id, u: cleanUnits(a.units), s: w.now };
+      for (const q of men) { const o = w.v[q.id]; for (const k in q.u) o.u[k] -= q.u[k]; dirty(o); o.rest = w.now + hours(w, CLAN.rest); w.m.push({ id: 'm' + w.id++, from: o.id, to: v.id, u: q.u, kind: 'aid', join: id, s: w.now, end: w.now + q.ms, back: false, loot: null }); }
+      return yes(`${men.length} 位盟友正趕來集結`);
+    },
     /** 發射核彈：to 是村莊；有戰術核彈時，at 可以是正朝自己來的領主大軍 */
     nuke(w, p, v, a) {
       if (a.at != null) { if (!v.nuke) return no('還沒有核彈'); if (!tech(v, 'tact')) return no('需要先研究戰術核彈'); const m = w.m.find(m => m.id === a.at && m.to === v.id && !m.back && (m.wave || m.host)); if (!m) return no('找不到這支大軍'); v.nuke = 0; strike(w, p, v, m); return yes('戰術核彈命中大軍'); }
@@ -1576,7 +1623,7 @@
 
   /* ---------- 電腦村莊：2 級以上會出來車別人，3 級以上會打玩家 ---------- */
   function think(w, p, t) {
-    const v = w.v[p.v]; p.next = t + (4 + rnd(w) * 5) * 60000 / w.speed; settle(w, v, t); allowance(v);
+    const v = w.v[p.v]; p.next = t + (4 + rnd(w) * 5) * 60000 / w.speed; settle(w, v, t); if (v.aid) home(w, v, t, g => g.end && g.end <= t); allowance(v);
     if (v.lord) { v.war = Math.min(1, (t - w.epic) / hours(w, 24 * 33)); if (!v.lab) Object.assign(v, { age: 4, top: 4, tech: {}, lab: [], zeal: PACES[6][0], seen: t }); } research(w, v, t); // 領主停在王國時代，跟玩家一樣從第一項開始研究，舊存檔從更新後開始；另外武備逐日精良，33 天後攻擊加倍
     if (!v.lord && v.tier < 5 && (v.ups || 0) < 2 && t > w.epic + hours(w, 180 * ((v.ups || 0) + 1))) { v.tier++; v.ups = (v.ups || 0) + 1; } // 電腦村莊每 7 天半壯大一級，最多兩級
     if (!v.lord && hpOf(v) < KEEP && t >= (p.mend || 0)) { const c = fixCost(v, 25); if (canPay(v, c)) { pay(v, c, -1); v.hp = Math.min(KEEP, hpOf(v) + 25); p.mend = t + hours(w, MEND); } } // 電腦也要花自己的資源修主堡
@@ -1591,7 +1638,7 @@
       const rich = v.tier < 3 || v.lord ? [] : near.filter(c => !w.p[c.owner].npc && !truce(v, w.p[c.owner], t) && w.p[c.owner].hit < t - hours(w, [0, 16, 14, 12, 12, 12, 12][c.age])), club = clanOf(w, v), soft = near.filter(c => w.p[c.owner].npc && defence(c, a) < a.all * M.nerve), foes = club && club.foe ? soft.filter(c => c.clan === club.foe) : [], weak = (foes.length ? foes : soft).sort(v.mood === 'sly' ? (x, y) => count(x.u) - count(y.u) : (x, y) => total(RES.map(r => y.r[r])) - total(RES.map(r => x.r[r]))).slice(0, v.mood === 'wise' ? 1 : v.mood === 'rash' ? 99 : 3), c = rich.length && rnd(w) < .7 ? rich : weak; if (!c.length) return; o = c[Math.floor(rnd(w) * c.length)]; // 電腦也挑最肥的三村下手
     }
     const foe = w.p[o.owner]; if (v.lord && !foe.npc) return; // 領主只發動征討，不另外來搶
-    if (foe.npc) { const s = { to: o.id, kind: 'raid', units: force(.5) }; if (!checkSend(w, p, v, s)) launch(w, p, v, s); return; }
+    if (foe.npc) { const s = { to: o.id, kind: 'raid', units: force(.5) }; if (!checkSend(w, p, v, s)) { launch(w, p, v, s); const c = clanOf(w, o); if (c && Object.values(w.p).some(q => !q.npc && q.clan === c.id)) succor(w, foe, t); } return; }
     // 打玩家：先估對方現在的守備，派剛好打得贏的兵力；打不贏就不送死
     settle(w, o, t); const most = [0, 5, 10, 18, 30, 30, 30][o.age], all = force(.8), n = count(all), a = power(all, v), need = defence(o, a) * 1.1, k = Math.min(1, most * (grudge ? 2 : 1) / Math.max(1, n), Math.max(.25, need / Math.max(1, a.all)));
     if (v.mood === 'sly' && count(o.u) > soldiers(w, o) * .5 && rnd(w) > .2) return; // 等對方部隊出門
@@ -1607,8 +1654,10 @@
   function clubs(w, p, v, seen) {
     const all = Object.values(w.clans || {}).map(c => { const men = crowdOf(w, c); return { id: c.id, name: c.name, head: c.head, mine: p.clan === c.id, foe: c.foe && w.clans[c.foe] ? w.clans[c.foe].name : '', until: c.foe ? c.until : 0, men: men.map(o => o.id), pop: men.reduce((n, o) => n + fame(w, o), 0) }; }).filter(c => c.mine || c.men.some(id => seen(id)));
     const o = p.offer && w.clans[p.offer.c] ? { ...p.offer, name: w.clans[p.offer.c].name } : null, q = p.plea && w.v[p.plea.to] ? { ...p.plea, name: w.v[p.plea.to].name } : null;
-    return { all: all.sort((a, b) => b.mine - a.mine || b.pop - a.pop), offer: o, plea: q, aid: (v.aid || []).map(g => ({ from: g.from, u: g.u, end: g.end })),
+    return { all: all.sort((a, b) => b.mine - a.mine || b.pop - a.pop), offer: o, plea: q, aid: (v.aid || []).filter(g => !g.join).map(g => ({ from: g.from, u: g.u, end: g.end })), levy: levy(w, p, w.now),
+      muster: p.muster ? { to: p.muster.to, u: p.muster.u, men: [...joined(w, p).map(g => ({ from: g.from, u: g.u, end: 0 })), ...coming(w, p).map(m => ({ from: m.from, u: m.u, end: m.end }))].map(g => ({ ...g, atk: Math.round(power(g.u, w.v[g.from]).all) })) } : null,
       post: Object.values(w.v).flatMap(o => (o.aid || []).filter(g => g.from === v.id).map(g => ({ to: o.id, u: g.u }))),
+      team: CLAN.team, guests: p.clan ? Object.fromEntries(crowdOf(w, clanOf(w, v)).map(o => [o.id, [...guests(w, o)]])) : {},
       sos: p.clan ? w.m.filter(m => !m.back && m.kind !== 'scout' && m.kind !== 'aid' && m.from !== v.id && m.to !== v.id && w.v[m.to] && kin(w, w.v[m.to], v)).sort((a, b) => a.end - b.end).map(m => ({ id: m.id, from: m.from, to: m.to, end: m.end, n: count(m.u) })) : [] };
   }
   function view(w, pid) {
@@ -1621,7 +1670,7 @@
       now: w.now, seed: w.seed, size: w.size, speed: w.speed, name: p.name, v, rate: { ...plan(w, v).r }, cap: cap(v), power: Math.round(defence(v, power({ sword: 1 }, null))), hide: hidden(v), pop: popUsed(w, v), popCap: popCap(v), crew: crew(v), flat: flat(v), prot: p.prot > w.now ? p.prot : 0,
       fly: { cost: flyCost(w, v) }, hp: hpOf(v), fix: hpOf(v) < KEEP ? { one: fixCost(v, Math.min(25, KEEP - hpOf(v))), all: fixCost(v, KEEP - hpOf(v)) } : null,
       goal: { flags: Object.keys(p.flags).length, of: LORDS.length, opens: stage(w) ? opensAt(w, 0) : 0, hub: w.hub, trek: p.trek, hold: p.hold && { s: p.hold.s, end: p.hold.end, n: p.hold.n, of: THRONE.waves }, hail: !!p.won && !p.hailed, won: p.won ? Math.max(1, Math.round((p.won - p.born) / DAY)) : 0, wait: p.wait > w.now ? p.wait : 0, why: throneWhy(w, p, v), cost: THRONE.cost, day: Math.floor((w.now - p.born) / DAY) + 1 },
-      stat: p.stat, quest: questOf(v, p), fete: feteOf(w, p, v), map, rank, m: w.m.filter(m => m.from === v.id), inc, far: w.m.filter(m => w.v[m.from].npc && w.v[m.to].npc && seen(m.from) && seen(m.to) && m.kind !== 'scout').map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, far: true, u: m.u })), war: (w.war || []).filter(r => seen(r.fromId) && seen(r.toId)), nukes: (w.nk || []).filter(n => n.from === v.id || n.to === v.id || seen(n.from) && seen(n.to)).map(n => ({ ...n, foe: n.to === v.id })), booms: w.booms || [], arsenal: v.age > 4 ? { ore: v.ore || 0, need: oreNeed(v), ready: !!v.nuke, tact: tech(v, 'tact'), shield: shieldOf(v, null), cover: coverOf(v), flight: hours(w, NUKE.flight / (1 + fx(v, 'flight'))), kill: Math.min(.95, NUKE.kill + fx(v, 'yield')) } : null, stage: stage(w), rep: w.rep[pid], club: clubs(w, p, v, seen), out: p.out, league: heat(w, p, v), news: w.news || [], aid: w.m.filter(m => m.kind === 'aid' && m.to === v.id).map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, u: m.u, aid: true })), mail: w.mail && w.mail[pid] || {},
+      stat: p.stat, quest: questOf(v, p), fete: feteOf(w, p, v), map, rank, m: w.m.filter(m => m.from === v.id), inc, far: w.m.filter(m => w.v[m.from].npc && w.v[m.to].npc && seen(m.from) && seen(m.to) && m.kind !== 'scout').map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, far: true, u: m.u })), war: (w.war || []).filter(r => seen(r.fromId) && seen(r.toId)), nukes: (w.nk || []).filter(n => n.from === v.id || n.to === v.id || seen(n.from) && seen(n.to)).map(n => ({ ...n, foe: n.to === v.id })), booms: w.booms || [], arsenal: v.age > 4 ? { ore: v.ore || 0, need: oreNeed(v), ready: !!v.nuke, tact: tech(v, 'tact'), shield: shieldOf(v, null), cover: coverOf(v), flight: hours(w, NUKE.flight / (1 + fx(v, 'flight'))), kill: Math.min(.95, NUKE.kill + fx(v, 'yield')) } : null, stage: stage(w), rep: w.rep[pid], club: clubs(w, p, v, seen), out: p.out, league: heat(w, p, v), news: w.news || [], aid: w.m.filter(m => m.kind === 'aid' && m.to === v.id).map(m => ({ id: m.id, from: m.from, to: m.to, s: m.s, end: m.end, back: m.back, at: m.at, u: m.u, aid: true, join: m.join })), mail: w.mail && w.mail[pid] || {},
     };
   }
   /** 某一圈在真實的第幾天開放 */

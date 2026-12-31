@@ -105,7 +105,7 @@ h3{font-size:19px;margin:20px 0 8px}
 .pick .go{width:auto;box-shadow:none;background:var(--red)}
 .pick .go[disabled]{background:#cfc3aa}
 .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #c4b593;width:100%;text-align:left;min-height:46px}
-.row .n{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.mate i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--soft)}.mate.on i{border-color:#1f6f62;background:radial-gradient(#1f6f62 55%,#0000 60%)}.mate span:nth-child(2){flex:1}.row .n{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .row.me{background:var(--gold);border-radius:10px;padding-inline:10px;border:0}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--tint);border-radius:6px;padding:4px;margin:12px 0}
 .seg button{min-height:42px;border-radius:9px;font-weight:700}.seg .on{background:var(--red);color:#fff}
