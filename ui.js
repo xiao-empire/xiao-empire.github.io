@@ -1276,6 +1276,41 @@
       clearTimeout(slow); $('load').hidden = true; $('err').textContent = '圖片沒有載入完成，請檢查網路。';
       $('join').innerHTML = '<button class="go">重新載入</button>'; $('join').onsubmit = e => { e.preventDefault(); location.reload(); };
     });
+  /* ===== 新年煙火與獎勵：活動期間進遊戲後出現一次，領完放最後一輪就消失。期間與數量在 engine.js 的 FETE ===== */
+  {
+    const box = $('fete'), HUES = ['#ffd54a', '#ff5a4d', '#5fd0ff', '#ff8ad8', '#8dff9a', '#c9a2ff', '#fff3c4'], any = a => a[Math.floor(Math.random() * a.length)]; let sky = null, bits = [], shells = [], next = 0, prev = 0, endAt = 0, busy = false;
+    const burst = (x, y, big) => {
+      const kind = Math.random(), n = kind < .25 ? 46 : 78, c = any(HUES), d = any(HUES), gold = kind > .78, v0 = Math.min(340, 150 + sky.w * .2) * (big ? 1.25 : 1) * (.8 + Math.random() * .4);
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .08, v = v0 * (kind < .25 ? .82 + Math.random() * .04 : Math.sqrt(Math.random())); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: (gold ? 2.1 : 1.35) * (.75 + Math.random() * .4), c: gold ? '#ffcf6b' : i % 3 ? c : d, drag: gold ? 1.5 : 1.9, tail: gold ? .16 : .07 }); }
+      bits.push({ x, y, t: 0, life: .22, flash: v0 * .5 });
+    };
+    const launch = () => { const y = sky.h * (.1 + Math.random() * .3), h = sky.h - y; shells.push({ x: sky.w * (.12 + Math.random() * .76), y: sky.h, to: y, vy: -Math.sqrt(2 * 300 * h) - 60, vx: (Math.random() - .5) * 50 }); };
+    const fit = () => { const c = box.querySelector('canvas'), q = Math.min(2, devicePixelRatio || 1), w = box.clientWidth, h = box.clientHeight; if (sky && sky.w === w && sky.h === h && sky.c === c) return; c.width = w * q; c.height = h * q; sky = { c, w, h, g: c.getContext('2d') }; sky.g.setTransform(q, 0, 0, q, 0, 0); };
+    const draw = () => {
+      const g = sky.g; g.clearRect(0, 0, sky.w, sky.h); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+      for (const s of shells) { g.globalAlpha = .9; g.strokeStyle = '#ffe2a0'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * .06, s.y - s.vy * .06); g.stroke(); }
+      for (const b of bits) {
+        const k = 1 - b.t / b.life; if (b.flash) { const r = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.flash); r.addColorStop(0, '#fffbe8'); r.addColorStop(1, '#fff0'); g.globalAlpha = k * .7; g.fillStyle = r; g.fillRect(b.x - b.flash, b.y - b.flash, b.flash * 2, b.flash * 2); continue; }
+        g.strokeStyle = b.c; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * b.tail, b.y - b.vy * b.tail - .1); g.globalAlpha = k * .22; g.lineWidth = 7; g.stroke(); g.globalAlpha = Math.min(1, k * 1.5); g.lineWidth = 2.2; g.stroke();
+      }
+      g.globalAlpha = 1;
+    };
+    const step = dt => {
+      for (const s of shells) { s.vy += 300 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.y <= s.to || s.vy > -40) { s.done = 1; burst(s.x, s.y, endAt); } } shells = shells.filter(s => !s.done);
+      for (const b of bits) { b.t += dt; if (b.flash) continue; const f = Math.exp(-b.drag * dt); b.vx *= f; b.vy = b.vy * f + 95 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.t < b.life);
+    };
+    const show = t => {
+      if (box.hidden) return; if (endAt && t > endAt) { box.hidden = true; box.innerHTML = ''; sky = null; bits = []; shells = []; return; } requestAnimationFrame(show); if (document.hidden) { prev = t; return; }
+      const dt = Math.min(.05, (t - prev) / 1000); prev = t; fit(); if (t > next && (!endAt || t < endAt - 2600) && bits.length < 900) { launch(); if (Math.random() < .35) launch(); next = t + (endAt ? 170 : 420 + Math.random() * 380); } step(dt); draw();
+    };
+    const open = () => {
+      const g = V.fete; box.className = ''; box.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gala"><p class="yr">${E.FETE.id}</p><h2 id="feteT">Happy New Year</h2><p>新年快樂！送你一份新年獎勵</p><ul>${E.RES.map((r, i) => `<li>${ico(r)}<b>+${g[i]}</b><small>${E.RES_NAME[r]}</small></li>`).join('')}</ul><button class="go" data-do="fete">領取獎勵</button></div>`;
+      box.hidden = false; endAt = 0; next = 0; busy = false; prev = performance.now(); fit();
+      if (calm) { for (const [x, y] of [[.25, .16], [.7, .12], [.5, .3]]) burst(sky.w * x, sky.h * y); bits = bits.filter(b => !b.flash); for (let i = 0; i < 12; i++) step(.04); draw(); } else requestAnimationFrame(show);
+    };
+    DO.fete = async () => { if (busy) return; busy = true; const ok = await send({ type: 'fete' }); if (!ok && V.fete) { busy = false; return; } if (W) save(true); if (calm || !ok) { box.hidden = true; box.innerHTML = ''; sky = null; bits = []; return; } box.className = 'bye'; endAt = performance.now() + 5600; next = 0; };
+    setInterval(() => { if (V && V.fete && box.hidden && !document.hidden && !panel && !place && !picks.length && !V.out && !fork && !renewing && Date.now() - born > 1200 && $('siren').hidden && $('start').hidden && !$('halt')) open(); }, 500);
+  }
   /* ===== 開發者加速：測試用，完成後整段刪除（連同 index.html 的 #dev 與 style.css 的 .dev）=====
      DEV_OPEN 為 true 時人人可用（朋友測試期），改成 false 就只有試玩頁的擁有者看得到；W.off 要留著，快轉過的存檔時間才接得上 */
   if (!online) {
