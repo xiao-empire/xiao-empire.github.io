@@ -936,7 +936,9 @@
   async function tap(sx, sy) {
     if (coaching() && !place) return coachTap(sx, sy);
     const [x, y] = world(sx, sy);
-    if (scene === 'map') { const ring = E.ringOf(V, { x: Math.round(x / 128 + y / 64), y: Math.round(y / 64 - x / 128) }); if (ring > V.stage) { show(null); return toast(`${ring === 2 ? '外圈' : '中圈'}已經關閉`); } if (ring < V.stage) { show(null); return toast(ring ? `中圈還要 ${countdown(opensAt(ring))} 開放，搶奪前 ${E.PASS[1]} 名才能進去` : `正中央還要 ${countdown(opensAt(0))} 開放，中圈前 ${E.PASS[0]} 名才能進去`); } const h = V.map.filter(o => !o.shut).map(o => { const p = A.P(o.x, o.y); return [Math.hypot((x - p[0]) / 1.5, y - p[1] + 8), o]; }).sort((a, b) => a[0] - b[0])[0]; const hub = V.goal.hub, c = A.P(hub.x, hub.y); if (Math.hypot((x - c[0]) / 1.5, y - c[1] + 8) < 40 && !(h && h[0] < 40)) return show({ t: 'goal' }); if (h && h[0] < 40) { target = h[1].id; show({ t: 'target' }); } else show(null); return; }
+    if (scene === 'map') { const ring = E.ringOf(V, { x: Math.round(x / 128 + y / 64), y: Math.round(y / 64 - x / 128) }), h = V.map.filter(o => !o.shut).map(o => { const p = A.P(o.x, o.y); return [Math.hypot((x - p[0]) / 1.5, y - p[1] + 8), o, Math.abs(x - p[0]) < 62 && y > p[1] - 74 && y < p[1] + 48]; }).sort((a, b) => a[0] - b[0])[0];
+      if (ring !== V.stage && h && (h[0] < 40 || h[2])) { target = h[1].id; return show({ t: 'target' }); } // 邊界旁的村莊，屋頂和名牌會伸進關閉或未開放的區域，點到了仍算點村莊
+      if (ring > V.stage) { show(null); return toast(`${ring === 2 ? '外圈' : '中圈'}已經關閉`); } if (ring < V.stage) { show(null); return toast(ring ? `中圈還要 ${countdown(opensAt(ring))} 開放，搶奪前 ${E.PASS[1]} 名才能進去` : `正中央還要 ${countdown(opensAt(0))} 開放，中圈前 ${E.PASS[0]} 名才能進去`); } const hub = V.goal.hub, c = A.P(hub.x, hub.y); if (Math.hypot((x - c[0]) / 1.5, y - c[1] + 8) < 40 && !(h && h[0] < 40)) return show({ t: 'goal' }); if (h && h[0] < 40) { target = h[1].id; show({ t: 'target' }); } else show(null); return; }
     if (place) return movePlace(...untp(x, y));
     let who = null, bd = 15 / Math.min(1.3, cam.town.z); for (const [i, a] of actors) { const p = tp(a.x, a.y), d = Math.hypot(x - p[0], y - p[1] + 9); if (d < bd) { bd = d; who = i; } }
     const t = hit(x, y);
