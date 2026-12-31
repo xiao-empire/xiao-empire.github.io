@@ -1168,17 +1168,19 @@
     for (let s = 0; s < n * 2 - 1; s++) for (let x = Math.max(0, s - n + 1); x <= Math.min(s, n - 1); x++) {
       const y = s - x, p = A.P(x, y); if (Math.abs(p[0] - c.x) > hw || Math.abs(p[1] - c.y) > hh || p[1] > low) continue; const o = taken.get(x + ',' + y), k = o ? 'grass' : E.terrain(V.seed, x, y), h = E.hash(V.seed, x, y);
       if (k === 'lake') { for (const [i, j] of [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]]) wet.push(A.P(x + i, y + j)); continue; }
-      A.blob(g, p[0], p[1], 90, k === 'forest' ? '34,44,18' : k === 'hill' ? '110,102,84' : h > .5 ? '150,138,84' : '52,64,28', k === 'grass' ? .22 : .5); if (o) tall.push([p, o]); else if (k !== 'grass') tall.push([p, k + Math.floor(h * (k === 'hill' ? 4 : 6))]); else if (h > .6) tall.push([p, 'tree' + Math.floor(h * 60) % 6, (h * 97 % 1 - .5) * 60, (h * 53 % 1 - .5) * 30]);
+      A.blob(g, p[0], p[1], 90, k === 'forest' ? '34,44,18' : k === 'hill' ? '110,102,84' : h > .5 ? '150,138,84' : '52,64,28', k === 'grass' ? .22 : .5); const off = E.ringOf(V, { x, y }) !== V.stage; if (o) tall.push([p, o, 0, 0, off]); else if (k !== 'grass') tall.push([p, k + Math.floor(h * (k === 'hill' ? 4 : 6)), 0, 0, off]); else if (h > .6) tall.push([p, 'tree' + Math.floor(h * 60) % 6, (h * 97 % 1 - .5) * 60, (h * 53 % 1 - .5) * 30, off]);
     }
     if (wet.length) A.pond(g, wet, 38);
     for (const m of [...V.far, ...V.aid, ...V.m, ...V.inc]) { const a = V.map.find(o => o.id === m.from), b = goal(m); if (!a || !b) continue; g.setLineDash([9, 7]); g.lineDashOffset = (m.back ? 1 : -1) * t / 50; A.line(g, A.P(a.x, a.y), A.P(b.x, b.y), m.far ? '#f0c86099' : m.foe ? '#d8281a' : m.aid ? '#3fb8a0' : '#fff', m.far ? 2.2 : 3.4); g.setLineDash([]); }
     const objs = tall.filter(q => typeof q[1] === 'object').map(q => q[1]);
-    for (const [p, o, dx = 0, dy = 0] of tall) {
+    const hid = [], lit = []; for (const q of tall) (q[4] ? hid : lit).push(q);
+    const stand = list => { for (const [p, o, dx = 0, dy = 0] of list) {
       if (typeof o === 'string') { A.blit(g, o, p[0] + dx, p[1] + dy); continue; }
       if (panel && panel.t === 'target' && target === o.id) { g.beginPath(); g.ellipse(p[0], p[1], 62, 31, 0, 0, 7); g.fillStyle = 'rgba(255,240,200,.3)'; g.fill(); g.strokeStyle = '#f0d080'; g.lineWidth = 3; g.stroke(); }
       A.blit(g, o.mine ? 'mine' : o.camp ? A.camp(o.camp) : townArt(o), ...p); if (o.rad > now()) fallout(p[0], p[1], 78, t); if (o.hp < E.KEEP) blaze(p[0], p[1] + 8, 1 - o.hp / E.KEEP, .52, t + o.x * 731);
-    }
-    if (V.stage < 2) closed(); if (V.stage) mist(t); { const h = V.goal.hub, p = A.P(h.x, h.y); if (Math.abs(p[0] - c.x) < hw + 200 && Math.abs(p[1] - 260 - c.y) < hh + 400) holy(p[0], p[1], t); }
+    } };
+    stand(hid); if (V.stage < 2) closed(); if (V.stage) mist(t); stand(lit); // 先蓋暗關閉與未開放的區域，再畫開放中的村莊與樹，邊界旁的屋頂才不會被切掉
+    { const h = V.goal.hub, p = A.P(h.x, h.y); if (Math.abs(p[0] - c.x) < hw + 200 && Math.abs(p[1] - 260 - c.y) < hh + 400) holy(p[0], p[1], t); }
     for (const o of objs) { const p = A.P(o.x, o.y), h = V.goal.hub, q = A.P(h.x, h.y); if (Math.abs(p[0] - q[0]) < 130 && p[1] < q[1] + 60 && p[1] > q[1] - 480 || o.me) { if (o.me) myRing(p[0], p[1]); A.blit(g, o.mine ? 'mine' : o.camp ? A.camp(o.camp) : townArt(o), ...p); if (o.me && o.hp < E.KEEP) blaze(p[0], p[1] + 8, 1 - o.hp / E.KEEP, .52, t + o.x * 731); } } // 村莊一律在聖光前面
     for (const o of objs) if (o.prot > now()) { const p = A.P(o.x, o.y); bubble(p[0], p[1] + 2, 66, cam.map.z, t); } // 保護中的村莊包在泡泡裡
     if (V.stage) { const h = V.goal.hub, p = A.P(h.x, h.y); sign(p[0], p[1], ['王座之丘', '#d9ad4f', '#221a12'], [`開放倒數 ${countdown(opensAt(0))}`, '#221a12', '#f0d99a'], [`要集滿 ${V.goal.of} 面王旗`, '#221a12', '#f0d99a']); } else { const h = V.goal.hub, p = A.P(h.x, h.y), mine = V.goal.hold || V.goal.won; g.beginPath(); g.ellipse(p[0], p[1], 66 + Math.sin(t / 600) * 4, 33 + Math.sin(t / 600) * 2, 0, 0, 7); g.strokeStyle = '#f0c860'; g.lineWidth = 4; g.stroke(); if (!mine) A.blit(g, A.build('tower', 4, 1), p[0], p[1]); label(p[0], p[1] + (mine ? 58 : 34), '王座之丘', '#d9ad4f', '#221a12'); if (!mine && V.goal.flags < V.goal.of) label(p[0], p[1] + 57, `集滿王旗才能進入 ${V.goal.flags}/${V.goal.of}`, '#221a12', '#f0d99a'); }
