@@ -249,6 +249,7 @@
   // 研究時間看時代，單位為小時。實際都快 QUICK 倍，玩家、電腦、領主一樣
   const STUDY = [0, .5, 4, 11, 16, 16, 16]; for (const k in TECH) TECH[k].time = STUDY[TECH[k].slow || TECH[k].age] * HOUR; // slow：提早一個時代開放的研究，時間仍照原本的時代
   const RISE = 30, ageTime = n => AGE[n].time / RISE; // 真人玩家升級時代快 RISE 倍，最長一次剛好一小時；AGE.time 是電腦村莊的時間
+  const DRILL = 2; // 練兵快 DRILL 倍；村民不受影響
   const QUICK = 8, EARLY = 2, quickOf = t => QUICK * (TECH[t].age < 3 ? EARLY : 1), studyTime = (v, t) => TECH[t].time / quickOf(t) / (1 + fx(v, 'study')); // 前兩個時代開放的研究再快 EARLY 倍
 
   const own = (v, k) => v.b.filter(b => b.k === k && !b.w).length;
@@ -1343,7 +1344,7 @@
   function item(v, b, t) {
     if (t === 'villager') return b.k === 'center' ? { name: '村民', cost: VILLAGER.cost, time: VILLAGER.time / (1 + fx(v, 'born')), pop: 1 } : null;
     if (t === 'age') { const a = AGE[v.age + 1]; return b.k === 'center' && a ? { name: '升級到' + AGES[v.age + 1], cost: a.cost, gift: a.gift, time: ageTime(v.age + 1), why: !own(v, a.need) ? `需要先蓋${BUILD[a.need].name}` : known(v) < a.tech ? `需要完成 ${a.tech} 項研究，目前 ${known(v)} 項` : '' } : null; }
-    if (has(UNIT, t)) { const u = UNIT[t]; return u.at === b.k ? { name: titleOf(v, t), cost: u.cost, time: u.time / (1 + fx(v, { barracks: 'foot', pen: 'stable', workshop: 'works' }[u.at])), pop: u.up, why: v.age >= u.age ? '' : `需要${AGES[u.age]}` } : null; }
+    if (has(UNIT, t)) { const u = UNIT[t]; return u.at === b.k ? { name: titleOf(v, t), cost: u.cost, time: u.time / DRILL / (1 + fx(v, { barracks: 'foot', pen: 'stable', workshop: 'works' }[u.at])), pop: u.up, why: v.age >= u.age ? '' : `需要${AGES[u.age]}` } : null; }
     if (t === 'nuke') return b.k === 'lab' ? { name: NUKE.name, cost: NUKE.cost, ore: oreNeed(v), time: NUKE.time / (1 + fx(v, 'nuke')), why: v.age < 6 ? `需要${AGES[6]}` : v.nuke ? '一次只能存 1 顆' : (v.ore || 0) < oreNeed(v) && !inQueue(v, t) ? `鈾不夠，還差 ${oreNeed(v) - (v.ore || 0)} 單位` : '' } : null;
     if (has(TECH, t)) { const x = TECH[t]; return x.at === b.k ? { name: x.name, cost: x.cost, time: studyTime(v, t), why: tech(v, t) ? '已研究' : v.age < x.age ? `需要${AGES[x.age]}` : x.need && !tech(v, x.need) && !inQueue(v, x.need) && !waiting(v).includes(x.need) ? `需要先研究${TECH[x.need].name}` : '' } : null; }
     return null;
