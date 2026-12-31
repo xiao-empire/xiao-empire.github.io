@@ -2,7 +2,7 @@
    城鎮輪播主題曲與鋼琴弦樂抒情曲，地圖播出征曲，切換畫面時淡入淡出；瀏覽器規定要先點一下畫面才能出聲。 */
 const Music = (() => {
   const SONG = { theme: 112, town: 120, war: 82.5 }, FILE = { theme: 'strings-theme.mp3', town: 'strings-town-c.mp3', war: 'strings-war-2.mp3' }, LIST = { town: ['theme', 'town'], map: ['war'] }; // 曲長（秒）與各畫面的曲目
-  const LEAD = .25, MASTER = .8, VOL = .5 * MASTER, FADE = 1.6; // 檔案頭尾各多 0.5 秒循環內容，從中間取循環段就不會有空白；MASTER 是配樂與音效共用的總音量
+  const LEAD = .25, MASTER = .4, VOL = .5 * MASTER, FADE = 1.6; // 檔案頭尾各多 0.5 秒循環內容，從中間取循環段就不會有空白；MASTER 是配樂與音效共用的總音量
   const KEY = 'cheyang-music', raw = {}, at = { theme: 0, town: 0, war: 0 }, turn = { town: 0, map: 0 };
   let ctx = null, on = true, want = 'town', cur = null, busy = false, dead = false, woke = 0, seen = 0, stuck = 0, timer = 0;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch { /* 無法讀取就預設開啟 */ }
