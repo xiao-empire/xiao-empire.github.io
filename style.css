@@ -260,3 +260,4 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 #tutor .do{font-weight:700;color:var(--red,#8c1f1a)}#tutor p:empty{display:none}
 /* 手機橫放：畫面矮，教學中的提示放到說明卡下面，研究的按鈕移到右邊，樹狀圖才看得到；核彈警報縮小才放得下 */
 @media(max-height:500px){#hud.guide~#toast{top:68%}#hud #siren{gap:4px;padding:8px 24px}#siren svg{width:64px;height:64px}.pickt{display:grid;grid-template-columns:1fr 150px;column-gap:12px;padding:5px 14px 6px}.pickt>*{grid-column:1}.pickt>.go{grid-area:1/2/span 4/3;align-self:center;margin:0}}
+.orb{display:inline-block;flex:none;width:30px;height:30px;border-radius:50%;vertical-align:middle;border:1.5px solid #6fa9c4;background:radial-gradient(circle at 32% 28%,#fff 0 9%,#fff0 20%),radial-gradient(circle,#d5efff66 35%,#9fd0f0aa 72%,#d9b8f5cc 90%)}.eff>.orb+span{flex:1;min-width:0}
