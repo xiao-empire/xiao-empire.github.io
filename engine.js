@@ -91,7 +91,7 @@
   const MINE = { n: 4, top: 3, gap: 10, men: 34, lv: 4 };
   const WOLF = { name: '野狼', atk: 0, df: 7, dm: 6, sp: 0, cap: 0, up: 0 };
   const UIDS = Object.keys(UNIT);
-  const KIND = { raid: '掠奪', assault: '圍攻', scout: '偵察' };
+  const KIND = { raid: '掠奪', assault: '圍攻', scout: '偵察', aid: '支援' };
 
   // fx 是效果與幅度，同一種效果相加；at 研究地點、need 前置技術
   const TECH = {
@@ -416,10 +416,13 @@
   }
   const resOf = t => t.k in NODE ? NODE[t.k].res : BUILD[t.k].res;
   const index = v => { const m = new Map(); for (const n of v.n) m.set(n.i, n); for (const b of v.b) m.set(b.i, b); return m; };
+  /** 駐守在別的村莊的部隊 */
+  const posted = (w, v) => { const l = []; for (const id in w.v) for (const g of w.v[id].aid || []) if (g.from === v.id) l.push(g); return l; };
   function soldiers(w, v) {
     let n = 0;
     for (const u of UIDS) n += (v.u[u] || 0) * UNIT[u].up;
     for (const m of w.m) if (m.from === v.id) for (const u in m.u) n += m.u[u] * UNIT[u].up;
+    if (!v.npc) for (const g of posted(w, v)) for (const u in g.u) n += g.u[u] * UNIT[u].up; // 駐守在盟友那裡的，一樣佔人口、吃自己的糧
     return n;
   }
   function popUsed(w, v) {
@@ -970,9 +973,10 @@
   /** 離開同盟；盟主走了由最強的接手，剩不到兩村就解散 */
   function part(w, v, t) {
     const c = clanOf(w, v); if (!c) return null; if (v.npc) { delete v.clan; v.since = t; } else delete w.p[v.owner].clan;
+    const gone = () => { for (const o of Object.values(w.v)) if (o.aid) home(w, o, t, g => !kin(w, w.v[g.from], o)); }; // 不再是盟友，援軍各自回家
     const left = crowdOf(w, c), npcs = left.filter(q => q.npc).sort((a, b) => might(b) - might(a)); if (c.head === v.id && npcs.length) c.head = npcs[0].id;
     if (npcs.length < 2) { for (const q of left) if (q.npc) { delete q.clan; q.since = t; } else delete w.p[q.owner].clan; for (const o of Object.values(w.clans)) if (o.foe === c.id) o.foe = 0; delete w.clans[c.id]; news(w, t, 'clan', `${c.name}解散了`, left[0] || v); }
-    return c;
+    gone(); return c;
   }
   /** 玩家對盟友動手或自己退出。動手算背叛，全盟都會記得 */
   function leave(w, p, t, hit) {
@@ -989,8 +993,11 @@
     const c = clanOf(w, v), all = crowdOf(w, c).filter(q => q.npc), mean = all.reduce((n, q) => n + feel(w, q, p, t), 0) / all.length;
     if (p.clan || all.length >= CLAN.size + 1 || mean < -.25 || feel(w, v, p, t) < -.4) return 'refuse'; p.offer = { c: c.id, from: v.id, until: t + hours(w, CLAN.invite) }; return 'invite';
   }
-  /** 援軍到期或同盟關係結束，走回自己的村莊 */
-  function home(w, v, t) { for (const g of v.aid || []) { const h = w.v[g.from]; if (h && count(g.u)) w.m.push({ id: 'm' + w.id++, from: h.id, to: v.id, u: g.u, kind: 'aid', s: t, end: t + travelMs(w, v, h, g.u, h), back: true, at: { x: v.x, y: v.y }, loot: null }); } delete v.aid; }
+  /** 援軍到期或同盟關係結束，走回自己的村莊；end 為 0 是玩家派的，留到玩家召回或不再是盟友 */
+  function home(w, v, t, pick = () => true) {
+    const go = (v.aid || []).filter(pick); if (!go.length) return; v.aid = v.aid.filter(g => !go.includes(g)); if (!v.aid.length) delete v.aid;
+    for (const g of go) { const h = w.v[g.from]; if (h && count(g.u)) w.m.push({ id: 'm' + w.id++, from: h.id, to: v.id, u: g.u, kind: 'aid', s: t, end: t + travelMs(w, v, h, g.u, h), back: true, at: { x: v.x, y: v.y }, loot: null }); }
+  }
   /** 有人朝玩家出兵：附近的盟友派一部分守軍趕來，趕不上就不派。王座之丘外人進不去 */
   function succor(w, p, t) {
     const v = w.v[p.v], m = w.m[w.m.length - 1], c = clanOf(w, v); if (!c || p.hold || p.trek || !m || m.to !== v.id || rnd(w) > .7) return;
@@ -1029,7 +1036,7 @@
   /** 同盟與單一玩家的往來：守信、邀請、求助、背叛，都有間隔，不會洗版 */
   function courtship(w, p, t, npc) {
     const me = w.v[p.v]; for (const v of Object.values(w.v)) { const m = v.npc && v.memo && v.memo[p.id]; if (m && m.vow && t - m.vow >= hours(w, 24 * VOW.keep)) { m.vow = 0; m.kept = t; m.broke = 0; tie(w, v, p, t, .5); } }
-    if (me.aid) { const due = me.aid.filter(g => g.end <= t); if (due.length || p.hold) { const keep = p.hold ? [] : me.aid.filter(g => g.end > t); me.aid = p.hold ? me.aid : due; home(w, me, t); if (keep.length) me.aid = keep; } }
+    if (me.aid) { const due = me.aid.filter(g => g.end && g.end <= t); if (due.length || p.hold) home(w, me, t, g => p.hold || due.includes(g)); }
     if (p.offer && p.offer.until <= t) p.offer = null; if (p.plea && p.plea.until <= t) p.plea = null; const c = clanOf(w, me), day = (t - p.born) / hours(w, 24);
     if (!c) {
       if (p.offer || day < 2 || t - (p.asked || -1e15) < hours(w, CLAN.invite) || rnd(w) > .5) return; // 邀請：附近、對玩家沒有壞印象、還有空位的同盟
@@ -1041,6 +1048,10 @@
     if (p.plea || p.hold || t - (p.begged || -1e15) < hours(w, CLAN.plea) || rnd(w) > .4) return; // 求助：請玩家打一個附近的非盟友，優先挑交戰中的同盟
     const o = Object.values(w.v).filter(o => o.npc && !o.lord && !kin(w, o, me) && reach(w, me, o, t) && w.p[o.owner].prot <= t && dist(o, me) < 14).sort((a, b) => (c.foe === b.clan) - (c.foe === a.clan) || dist(a, me) - dist(b, me))[0], q = pals[Math.floor(rnd(w) * pals.length)]; if (!o) return;
     p.begged = t; p.plea = { to: o.id, from: q.id, until: t + hours(w, 24) }; pen(w, q, p, 'plea', t, 0, o.name);
+  }
+  /** 玩家的援軍幫盟友守住了：被救的盟友會記得 */
+  function saved(w, p, v, by, t) {
+    if (!v.npc) return; const c = clanOf(w, v); nudge(w, v, p, t, .5); const m = tie(w, v, p, t, .3); if (by.name) { m.help = t; m.who = by.name; m.club = c ? c.name : ''; } react(w, v, p, 'saved', t, by.name);
   }
   /** 玩家打贏盟友拜託的目標 */
   function favor(w, p, v, t) {
@@ -1138,7 +1149,12 @@
       if (m.ore) home.ore = (home.ore || 0) + m.ore;
       w.m.splice(w.m.indexOf(m), 1); return;
     }
-    if (m.kind === 'aid') { w.m.splice(w.m.indexOf(m), 1); settle(w, v, t); dirty(v); (v.aid ||= []).push({ from: home.id, u: m.u, q: Object.fromEntries(Object.keys(m.u).map(u => { const x = statOf(home, u); return [u, { df: x.df, dm: x.dm }]; })), end: t + hours(w, CLAN.stay) }); return; }
+    if (m.kind === 'aid') {
+      settle(w, v, t); dirty(v); const p = w.p[home.owner], ours = p && !p.npc;
+      if (ours && (!kin(w, home, v) || w.p[v.owner].hold)) { report(w, p.id, note(home, `${v.name}${kin(w, home, v) ? '正在守王座，外人進不去' : '已經不是你的盟友'}，援軍折返。`)); return turnBack(w, m, t); }
+      w.m.splice(w.m.indexOf(m), 1); const q = Object.fromEntries(Object.keys(m.u).map(u => { const x = statOf(home, u); return [u, { df: x.df, dm: x.dm }]; })), g = ours && (v.aid || []).find(g => g.from === home.id);
+      if (g) { for (const u in m.u) g.u[u] = (g.u[u] || 0) + m.u[u]; Object.assign(g.q, q); } else (v.aid ||= []).push({ from: home.id, u: m.u, q, end: ours ? 0 : t + hours(w, CLAN.stay) }); return;
+    }
     if (m.wave && !(w.p[v.owner].hold)) { w.m.splice(w.m.indexOf(m), 1); return; }
     settle(w, v, t); dirty(home); dirty(v);
     const me = w.p[home.owner], foe = v.owner ? w.p[v.owner] : null, base = { from: home.name, to: v.name, fromId: home.id, toId: v.id, kind: m.kind, ta: spot(v) };
@@ -1149,7 +1165,8 @@
     const guard = v.camp ? { wolf: Math.round(v.wolf) } : { ...v.u }, room = capacity(home, m.u), lostA = lose(w, m.u, (win ? wf : lf) * (1 - fx(home, 'heal'))); if (shot) lostA.siege = (lostA.siege || 0) + shot;
     let lostD;
     if (v.camp) { const f = win ? 1 : wf, n = Math.round(v.wolf * f); v.wolf -= v.wolf * f; lostD = n ? { wolf: n } : {}; } else lostD = win ? lose(w, v.u, lf * (1 - fx(v, 'heal'))) : holdLoss(w, v.u, wf * (1 - fx(v, 'heal')), popOf(lostA));
-    const aid = (v.aid || []).map(g => ({ id: g.from, u: { ...g.u }, lost: win ? lose(w, g.u, lf) : holdLoss(w, g.u, wf, popOf(lostA)) })); if (v.aid) { v.aid = v.aid.filter(g => count(g.u)); if (!v.aid.length) delete v.aid; }
+    const aid = (v.aid || []).map(g => ({ id: g.from, u: { ...g.u }, lost: win ? lose(w, g.u, lf) : holdLoss(w, g.u, wf, popOf(lostA)) })); for (const g of v.aid || []) dirty(w.v[g.from]); if (v.aid) { v.aid = v.aid.filter(g => count(g.u)); if (!v.aid.length) delete v.aid; }
+    const pals = aid.map(g => w.v[g.id]).filter(h => h && !h.npc && h !== home);
     const worth = l => Object.keys(l).reduce((s, u) => s + l[u] * (u === 'wolf' ? 1 : UNIT[u].up), 0);
     me.stat.off += worth(lostD); if (foe) foe.stat.def += worth(lostA);
     let loot = null, broke = null, took = 0, left = 0, more = 0, bulk = 0; const alive = count(m.u) > 0;
@@ -1167,6 +1184,7 @@
     r.hp = foe ? hpOf(v) : null; r.dent = dent; const down = dent > 0 && v.hp <= 0, flew = down && flee(w, foe, v, m, t); if (down && v.lord) { v.hp = KEEP; v.sore = 0; } // 領主就算沒空地可飛，主堡也修好重來
     report(w, me.id, { ...r, loot: m.loot || loot, more, flew, type: 'atk', guard: alive ? guard : null, lostD: alive ? lostD : null });
     if (foe) report(w, foe.id, { ...r, type: 'def', win: !win });
+    for (const h of pals) { report(w, h.owner, { ...r, loot: null, type: 'aid', win: !win }); if (!win) saved(w, w.p[h.owner], v, home, t); } // 派了援軍的玩家也看得到戰報
     if (foe && foe.npc && !me.npc && w.league === 2) { v.wary = t + hours(w, WARY.last); v.anti = a.mount / (a.all || 1); if (v.lord && me.host) me.host = Math.min(me.host, Math.max(t + hours(w, 3), (me.hosted || 0) + hours(w, HOST.rest))); if (!v.lord) { me.heat = { n: heatOf(w, me, t) + 1, t }; me.foray = Math.min(me.foray || 1e15, Math.max(t + hours(w, 1), (me.hit || 0) + hours(w, lull(w, me, t)))); } }
     if (foe && foe.npc && !me.npc) { if (win) grief(w, v, me, t, flew, took); else react(w, v, me, 'mock', t); } else if (foe && !foe.npc && home.npc && (!m.wave || rnd(w) < .2)) react(w, home, foe, win ? 'gloat' : 'sore', t, took);
     if (home.npc && v.npc) { w.war = (w.war || []).concat({ id: w.id++, t, fromId: home.id, toId: v.id, win, sent, guard, took }).slice(-8); } // 電腦互打的最近幾場，給地圖演出用
@@ -1295,7 +1313,7 @@
     const s = p.old && !shut(w, p.old, t) && !Object.values(w.v).some(o => o !== v && o.x === p.old.x && o.y === p.old.y) ? p.old : seat(w, stage(w, t)); if (s) { v.x = s.x; v.y = s.y; }
     v.grit = Math.min(.32, (v.grit || 0) + .08); news(w, t, 'fall', `${v.name}失守王座，退回原地`, v); p.hold = null; p.old = null; p.wait = t + hours(w, THRONE.retry); w.m = w.m.filter(m => !(m.wave && m.to === v.id && !m.back)); report(w, p.id, note(v, `王座失守，村莊退回原地。王旗都還在，半天後可以再挑戰。守軍累積了經驗，防禦提高到 +${Math.round(v.grit * 100)}%。`));
   }
-  const throneWhy = (w, p, v) => p.won ? '已經稱霸天下' : p.hold ? '正在守護王座' : p.trek ? '正在遷村' : stage(w) ? `還要 ${until(w, 0)}才開放` : v.age < 4 ? `需要${AGES[4]}` : Object.keys(p.flags).length < LORDS.length ? `還差 ${LORDS.length - Object.keys(p.flags).length} 面王旗` : known(v) < THRONE.known ? `需要完成 ${THRONE.known} 項研究` : p.wait > w.now ? '元氣還沒恢復' : Object.values(w.p).some(q => q.hold || q.won) ? '王座已有人佔領' : w.m.some(m => m.from === v.id) ? '等在外的部隊都回來' : '';
+  const throneWhy = (w, p, v) => p.won ? '已經稱霸天下' : p.hold ? '正在守護王座' : p.trek ? '正在遷村' : stage(w) ? `還要 ${until(w, 0)}才開放` : v.age < 4 ? `需要${AGES[4]}` : Object.keys(p.flags).length < LORDS.length ? `還差 ${LORDS.length - Object.keys(p.flags).length} 面王旗` : known(v) < THRONE.known ? `需要完成 ${THRONE.known} 項研究` : p.wait > w.now ? '元氣還沒恢復' : Object.values(w.p).some(q => q.hold || q.won) ? '王座已有人佔領' : w.m.some(m => m.from === v.id) || posted(w, v).length ? '等在外的部隊都回來' : '';
   function smash(w, v, n, k) {
     if (v.lord) return null;
     if (v.npc) { if (n < 4 || v.tier < 2) return null; v.tier--; for (const r of RES) v.r[r] = Math.min(v.r[r], cap(v)); return [{ k: '村莊規模', n: 1 }]; }
@@ -1361,16 +1379,17 @@
   const chosen = (v, ids) => Array.isArray(ids) ? v.p.filter(p => ids.includes(p.i)) : [];
   function checkSend(w, p, v, a) {
     if (!has(KIND, a.kind)) return '請選擇任務'; if (green(w, p)) return `${AGES[1]}還不能出兵，升到${AGES[YOUNG]}就開放`; const to = has(w.v, a.to) ? w.v[a.to] : null;
-    if (!to || to.id === v.id) return '請選擇目標'; if (!reach(w, v, to, w.now)) return gate(w, ringOf(w, to)); if (a.kind !== 'scout' && lacks(p, to).length) return `先打贏領主 1 到 ${GUARDS}，還差${lacks(p, to).map(i => LORDS[i - 1][0]).join('、')}`;
+    if (!to || to.id === v.id) return '請選擇目標'; if (!reach(w, v, to, w.now)) return gate(w, ringOf(w, to)); if (a.kind !== 'scout' && a.kind !== 'aid' && lacks(p, to).length) return `先打贏領主 1 到 ${GUARDS}，還差${lacks(p, to).map(i => LORDS[i - 1][0]).join('、')}`;
     if (w.m.filter(m => m.from === v.id).length >= 40) return '在外的車隊太多了';
     const g = cleanUnits(a.units); if (!count(g)) return '請選擇部隊';
     for (const u in g) { if (g[u] > (v.u[u] || 0)) return `${titleOf(v, u)}不夠`; if ((a.kind === 'scout') !== !!UNIT[u].scout) return a.kind === 'scout' ? `偵察只能派${titleOf(v, 'dog')}` : `${titleOf(v, 'dog')}只能偵察`; }
+    if (a.kind === 'aid') return !kin(w, v, to) ? '只能支援同盟的盟友' : w.p[to.owner].hold || w.p[to.owner].trek ? '對方正在守王座，外人進不去' : p.hold || p.trek ? '守王座時不能派援軍' : '';
     if (to.owner && a.kind !== 'scout' && safe(w, w.p[to.owner], w.now)) return '對方還在保護期'; if (vassal(to, p) && a.kind !== 'scout') return `${to.name}已向你稱臣`;
     return '';
   }
   function cleanUnits(s) { const g = {}; if (s && typeof s === 'object') for (const u of UIDS) { const n = has(s, u) ? int(s[u]) : 0; if (n && n < 1e5) g[u] = n; } return g; }
   function launch(w, p, v, a) {
-    const to = w.v[a.to], g = cleanUnits(a.units); if (to.owner && a.kind !== 'scout') p.prot = 0; // 出手攻擊任何村莊就放棄保護，玩家與電腦一致
+    const to = w.v[a.to], g = cleanUnits(a.units); if (to.owner && a.kind !== 'scout' && a.kind !== 'aid') p.prot = 0; // 出手攻擊任何村莊就放棄保護，玩家與電腦一致
     for (const u in g) v.u[u] -= g[u]; dirty(v);
     w.m.push({ id: 'm' + w.id++, from: v.id, to: to.id, u: g, kind: a.kind, s: w.now, end: w.now + travelMs(w, v, to, g, v), back: false, loot: null });
   }
@@ -1447,7 +1466,9 @@
       v.r[a.a] -= Math.min(n, Math.ceil(got / rate(v))); v.r[a.b] += got; dirty(v); return yes(`換到 ${got} ${RES_NAME[a.b]}`);
     },
     /** 出兵只有掠奪和偵察，打領主也一樣 */
-    send(w, p, v, a) { if (a.kind !== 'scout') a = { ...a, kind: 'raid' }; const e = checkSend(w, p, v, a); if (e) return no(e); const o = w.v[a.to]; if (kin(w, v, o) && a.kind !== 'scout') { if (!a.sure) return no('對方是你的盟友，攻擊會被同盟除名'); leave(w, p, w.now, o); } launch(w, p, v, a); return yes(`${KIND[a.kind]}部隊出發`); },
+    /** 把駐守在盟友那裡的援軍叫回來 */
+    recall(w, p, v, a) { const o = has(w.v, a.to) ? w.v[a.to] : null; if (!o || !(o.aid || []).some(g => g.from === v.id)) return no('那裡沒有你的援軍'); home(w, o, w.now, g => g.from === v.id); dirty(o); return yes('援軍開始返回'); },
+    send(w, p, v, a) { if (a.kind === 'aid') { const e = checkSend(w, p, v, a); if (e) return no(e); launch(w, p, v, a); return yes('援軍出發'); } if (a.kind !== 'scout') a = { ...a, kind: 'raid' }; const e = checkSend(w, p, v, a); if (e) return no(e); const o = w.v[a.to]; if (kin(w, v, o) && a.kind !== 'scout') { if (!a.sure) return no('對方是你的盟友，攻擊會被同盟除名'); leave(w, p, w.now, o); } launch(w, p, v, a); return yes(`${KIND[a.kind]}部隊出發`); },
     /** 發射核彈：to 是村莊；有戰術核彈時，at 可以是正朝自己來的領主大軍 */
     nuke(w, p, v, a) {
       if (a.at != null) { if (!v.nuke) return no('還沒有核彈'); if (!tech(v, 'tact')) return no('需要先研究戰術核彈'); const m = w.m.find(m => m.id === a.at && m.to === v.id && !m.back && (m.wave || m.host)); if (!m) return no('找不到這支大軍'); v.nuke = 0; strike(w, p, v, m); return yes('戰術核彈命中大軍'); }
@@ -1561,7 +1582,7 @@
     const force = share => { const g = {}; for (const u of ['sword', 'ram']) { const n = Math.floor((v.u[u] || 0) * share); if (n) g[u] = n; } return g; };
     let o = grudge && open(w.v[grudge.v]) ? w.v[grudge.v] : null;
     if (!o) {
-      const g = force(.5), a = power(g, v), near = Object.values(w.v).filter(c => open(c) && dist(c, v) <= w.size * .4 && !w.m.some(m => m.to === c.id && !m.back));
+      const g = force(.5), a = power(g, v), near = Object.values(w.v).filter(c => open(c) && dist(c, v) <= w.size * .4 && !w.m.some(m => m.to === c.id && !m.back && m.kind !== 'aid'));
       const rich = v.tier < 3 || v.lord ? [] : near.filter(c => !w.p[c.owner].npc && !truce(v, w.p[c.owner], t) && w.p[c.owner].hit < t - hours(w, [0, 16, 14, 12, 12, 12, 12][c.age])), club = clanOf(w, v), soft = near.filter(c => w.p[c.owner].npc && defence(c, a) < a.all * M.nerve), foes = club && club.foe ? soft.filter(c => c.clan === club.foe) : [], weak = (foes.length ? foes : soft).sort(v.mood === 'sly' ? (x, y) => count(x.u) - count(y.u) : (x, y) => total(RES.map(r => y.r[r])) - total(RES.map(r => x.r[r]))).slice(0, v.mood === 'wise' ? 1 : v.mood === 'rash' ? 99 : 3), c = rich.length && rnd(w) < .7 ? rich : weak; if (!c.length) return; o = c[Math.floor(rnd(w) * c.length)]; // 電腦也挑最肥的三村下手
     }
     const foe = w.p[o.owner]; if (v.lord && !foe.npc) return; // 領主只發動征討，不另外來搶
@@ -1581,7 +1602,9 @@
   function clubs(w, p, v, seen) {
     const all = Object.values(w.clans || {}).map(c => { const men = crowdOf(w, c); return { id: c.id, name: c.name, head: c.head, mine: p.clan === c.id, foe: c.foe && w.clans[c.foe] ? w.clans[c.foe].name : '', until: c.foe ? c.until : 0, men: men.map(o => o.id), pop: men.reduce((n, o) => n + fame(w, o), 0) }; }).filter(c => c.mine || c.men.some(id => seen(id)));
     const o = p.offer && w.clans[p.offer.c] ? { ...p.offer, name: w.clans[p.offer.c].name } : null, q = p.plea && w.v[p.plea.to] ? { ...p.plea, name: w.v[p.plea.to].name } : null;
-    return { all: all.sort((a, b) => b.mine - a.mine || b.pop - a.pop), offer: o, plea: q, aid: (v.aid || []).map(g => ({ from: g.from, u: g.u, end: g.end })) };
+    return { all: all.sort((a, b) => b.mine - a.mine || b.pop - a.pop), offer: o, plea: q, aid: (v.aid || []).map(g => ({ from: g.from, u: g.u, end: g.end })),
+      post: Object.values(w.v).flatMap(o => (o.aid || []).filter(g => g.from === v.id).map(g => ({ to: o.id, u: g.u }))),
+      sos: p.clan ? w.m.filter(m => !m.back && m.kind !== 'scout' && m.kind !== 'aid' && m.from !== v.id && m.to !== v.id && w.v[m.to] && kin(w, w.v[m.to], v)).sort((a, b) => a.end - b.end).map(m => ({ id: m.id, from: m.from, to: m.to, end: m.end, n: count(m.u) })) : [] };
   }
   function view(w, pid) {
     const p = w.p[pid], v = w.v[p.v]; settle(w, v, w.now);
