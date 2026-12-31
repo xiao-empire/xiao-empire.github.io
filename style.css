@@ -56,9 +56,9 @@ p{margin:0}
 /* 中間的攻擊鈕：雙劍的輪廓就是按鈕，凸出底部列；開著面板時縮回列內，才不會蓋到內容 */
 /* 一般分頁的圖示也凸出上緣一點，沿用原本的字色，只加深色外框，比攻擊鈕小，讓攻擊鈕最顯眼 */
 #nav button:not(.hit){overflow:visible;align-content:end;padding-bottom:6px}
-#nav button:not(.hit) svg{width:46px;height:46px;margin:-24px 0 -1px;overflow:visible;stroke:#1a1613;stroke-width:2.6;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 2px 2px #0008);transition:width .15s,height .15s}
+#nav button:not(.hit) svg{width:46px;height:46px;margin:-24px 0 -1px;overflow:visible;stroke:#1a1613;stroke-width:2.6;stroke-linejoin:round;paint-order:stroke;filter:drop-shadow(0 2px 2px #0008)}
 #nav .hit{overflow:visible;font-weight:700;color:#ffe2a0;align-content:end;padding-bottom:6px}
-#nav .hit svg{width:66px;height:66px;margin:-34px 0 -7px;stroke:var(--gold);stroke-width:6;fill:var(--gold);filter:drop-shadow(0 3px 2px #0009);transition:width .15s,height .15s}
+#nav .hit svg{width:66px;height:66px;margin:-34px 0 -7px;stroke:var(--gold);stroke-width:6;fill:var(--gold);filter:drop-shadow(0 3px 2px #0009)}
 #nav .hit.on{background:none;color:var(--gold)}#nav .hit.on svg{stroke:#e4412f;fill:#e4412f}
 #mode{position:absolute;top:calc(98px + var(--t));left:6px;right:6px;margin:0 auto;max-width:360px;background:#e9dfc9f2;border:1px solid var(--iron);box-shadow:0 3px 8px #0004}#mode button{min-height:36px;font-size:15px}
 #nav em{position:absolute;top:-5px;left:calc(50% + 11px);min-width:19px;height:19px;border-radius:10px;background:var(--gold);color:var(--ink);font:700 13px/19px "Noto Sans TC",sans-serif;padding:0 4px}

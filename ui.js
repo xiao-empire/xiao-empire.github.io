@@ -640,6 +640,8 @@
     b.querySelectorAll('canvas[data-nuke]').forEach(c => A.icon(c, 'icon_nuke', 56)); b.querySelectorAll('canvas[data-fat]').forEach(c => { const n = +c.dataset.fat; A.icon(c, 'icon_sheep', 48, n < 80 ? .5 : n < 200 ? .66 : n < 450 ? .82 : .98); });
     b.querySelectorAll('canvas[data-town]').forEach(c => A.icon(c, c.dataset.town, 52)); b.querySelectorAll('canvas[data-build]').forEach(c => A.icon(c, A.build(c.dataset.build, Math.max(V.v.age, E.BUILD[c.dataset.build].age === 9 ? 1 : E.BUILD[c.dataset.build].age), 1), 76));
   }
+  /* 沒有人在按的空檔，一次備好一個面板會用到的圖示，點建築時就不用現畫 */
+  setInterval(() => { if (!V || document.hidden || press || ptr.size || !$('start').hidden) return; const a = V.v.age; E.UIDS.some(u => A.prep(`icon_${u}${E.rank(V.v, u)}`, 56)) || A.prep('icon_villager' + a, 56) || Object.keys(E.BUILD).some(k => E.BUILD[k].age <= a && A.prep(A.build(k, a, 1), 76)); }, 300);
   let lastHTML = '';
   /* 手指按著按鈕時先不更新介面，放開並處理完點擊才補上；不然按鈕會在按下與放開之間被換掉，點擊就不見了 */
   let press = 0, stale = false;
@@ -660,13 +662,14 @@
     });
   }
   const change = (e, html) => { const box = document.createElement('div'); box.innerHTML = html; morph(e, box); };
+  let rolled = false; $('body').addEventListener('scroll', () => { rolled = true; }, { passive: true }); // 捲動過才需要捲回最上面
   function drawPanel(force) {
     $('plat').hidden = !(panel && panel.t === 'setup'); // 平台的分享與留言鈕收在設定裡，遊戲畫面外不再有一排按鈕
     let html = panel && (panel.i ? thingPanel(panel.i) : panel.t === 'target' ? targetPanel() : PANEL[panel.t]()); if (html === null) panel = null;
-    if ($('sheet').hidden === !!panel) { sheetAt = -1e3; last = 0; } $('sheet').hidden = !panel; { const deep = !!panel && !!(panel.from || panel.t === 'report' && (panel.to || panel.rep) || panel.t === 'tech' && panel.tab); $('back').hidden = !deep; $('sheet').classList.toggle('deep', deep); } document.body.classList.toggle('open', !!panel); $('sheet').classList.toggle('tall', !!panel && panel.t === 'tech'); bar(); if (!panel) { lastHTML = ''; return; }
+    if ($('sheet').hidden === !!panel) { sheetAt = -1e3; last = panel ? performance.now() + 40 : 0; } $('sheet').hidden = !panel; { const deep = !!panel && !!(panel.from || panel.t === 'report' && (panel.to || panel.rep) || panel.t === 'tech' && panel.tab); $('back').hidden = !deep; $('sheet').classList.toggle('deep', deep); } document.body.classList.toggle('open', !!panel); $('sheet').classList.toggle('tall', !!panel && panel.t === 'tech'); bar(); if (!panel) { lastHTML = ''; return; }
     const key = html.replace(/(data-end="[^"]*">)[^<]*/g, '$1').replace(/data-end="[^"]*"/g, ''); if (!force && key === lastHTML) return; if (!force && press) { stale = true; return; } const b = $('body');
-    lastHTML = key; const keep = {}, top = b.scrollTop; if (!force) b.querySelectorAll('input,select').forEach(i => { keep[i.id] = i.value; });
-    if (force) { b.innerHTML = html; b.scrollTop = 0; } else { change(b, html); for (const id in keep) { const e = $(id); if (e && e.value !== keep[id]) e.value = keep[id]; } const n = b.querySelectorAll('.msg').length; if (panel.to && n !== drawPanel.n) chatEnd(); else if (b.scrollTop !== top) b.scrollTop = top; } drawPanel.n = b.querySelectorAll('.msg').length; drawIcons(b); estimate(); fillBars();
+    lastHTML = key; const keep = {}, top = force ? 0 : b.scrollTop; if (!force) b.querySelectorAll('input,select').forEach(i => { keep[i.id] = i.value; });
+    if (force) { b.innerHTML = html; if (rolled) { b.scrollTop = 0; rolled = false; } } else { change(b, html); for (const id in keep) { const e = $(id); if (e && e.value !== keep[id]) e.value = keep[id]; } const n = b.querySelectorAll('.msg').length; if (panel.to && n !== drawPanel.n) chatEnd(); else if (b.scrollTop !== top) b.scrollTop = top; } drawPanel.n = b.querySelectorAll('.msg').length; drawIcons(b); estimate(); fillBars();
   }
   let hubTop = 0; // 從樹狀圖回到總覽時，停在原來的位置
   /** 打開樹狀圖時，把選到的研究捲進畫面 */
@@ -697,7 +700,7 @@
   }
   /** 底部橫條：放置建築 > 已選村民 > 任務 */
   function bar() {
-    const narrow = innerWidth < 900, b = $('bar'), q = $('quest'); $('make').hidden = scene !== 'town' || !!place || picks.length > 0 || narrow && !!panel;
+    const narrow = cv.w < 900, b = $('bar'), q = $('quest'); $('make').hidden = scene !== 'town' || !!place || picks.length > 0 || narrow && !!panel;
     let h = '';
     if (place && place.move) h = `<div><b>搬移${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span></div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok ? '' : 'disabled'}>${place.ok ? '放這裡' : '放不下'}</button>`;
     else if (place) { const d = E.BUILD[place.k], w = lacks(d.cost); h = `<div><b>${bName(place.k)}</b> <span class="st">點空地或拖曳來移動</span>${costHTML(d.cost)}</div><button class="no" data-do="stop">取消</button><button class="go" data-do="put" ${place.ok && !w && !place.wait ? '' : 'disabled'}>${place.wait ? '先選位置' : !place.ok ? '不能蓋這' : w ? '資源不足' : '開工'}</button>`; }
@@ -1349,7 +1352,7 @@
       for (const b of bits) { b.t += dt; if (b.flash) continue; const f = Math.exp(-b.drag * dt); b.vx *= f; b.vy = b.vy * f + 95 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.t < b.life);
     };
     const show = t => {
-      if (box.hidden) return; if (endAt && t > endAt) { box.hidden = true; box.innerHTML = ''; sky = null; bits = []; shells = []; return; } requestAnimationFrame(show); if (document.hidden) { prev = t; return; }
+      if (box.hidden) return; if (endAt && t > endAt) { box.hidden = true; box.innerHTML = ''; sky = null; bits = []; shells = []; return; } requestAnimationFrame(show); if (document.hidden) { prev = t; return; } if (t - prev < 30) return;
       const dt = Math.min(.05, (t - prev) / 1000); prev = t; fit(); if (t > next && (!endAt || t < endAt - 2600) && bits.length < 900) { launch(); if (Math.random() < .35) launch(); next = t + (endAt ? 170 : 420 + Math.random() * 380); } step(dt); draw();
     };
     const finale = () => { box.className = 'bye'; box.hidden = false; prev = performance.now(); endAt = prev + 5600; next = 0; };

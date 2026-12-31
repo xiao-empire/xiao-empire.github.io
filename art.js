@@ -54,9 +54,16 @@ const Art = (() => {
 
   /** 圖示：把圖置中塞進正方形畫布 */
   function icon(c, name, size, fill = .94) {
-    const key = name + size + fill; c.need = key; if (c.drawn === key) return; const f = frameOf(name); if (!f) { if (ATLAS.f[name]) want(home[ATLAS.f[name][0]]).then(() => c.isConnected && c.need === key && icon(c, name, size, fill), () => {}); return; } c.drawn = key; const g = c.getContext('2d'); c.width = c.height = size * DPR; const k = Math.min(c.width / f[3], c.height / f[4]) * fill;
-    g.imageSmoothingQuality = 'high'; g.drawImage(sheets[f[0]], f[1], f[2], f[3], f[4], (c.width - f[3] * k) / 2, (c.height - f[4] * k) / 2, f[3] * k, f[4] * k);
+    const key = name + size + fill; c.need = key; if (c.drawn === key) return; const f = frameOf(name); if (!f) { if (ATLAS.f[name]) want(home[ATLAS.f[name][0]]).then(() => c.isConnected && c.need === key && icon(c, name, size, fill), () => {}); return; } c.drawn = key; c.width = c.height = size * DPR; c.getContext('2d').drawImage(thumb(key, f, size, fill), 0, 0);
   }
+  /** 圖示第一次要從大圖縮小，手機上很花時間；縮好的存起來，之後開面板直接貼 */
+  const thumbs = new Map();
+  function thumb(key, f, size, fill) {
+    let c = thumbs.get(key); if (c) return c; c = document.createElement('canvas'); c.width = c.height = size * DPR; const g = c.getContext('2d'), k = Math.min(c.width / f[3], c.height / f[4]) * fill;
+    g.imageSmoothingQuality = 'high'; g.drawImage(sheets[f[0]], f[1], f[2], f[3], f[4], (c.width - f[3] * k) / 2, (c.height - f[4] * k) / 2, f[3] * k, f[4] * k); if (thumbs.size > 90) thumbs.clear(); thumbs.set(key, c); return c;
+  }
+  /** 先備好一個圖示；真的有做事才回傳 true。圖還沒下載的不管 */
+  function prep(name, size, fill = .94) { const key = name + size + fill, f = ATLAS.f[name]; if (thumbs.has(key) || !f || !ready.has(home[f[0]])) return false; thumb(key, f, size, fill); return true; }
 
   /* ---- 地面 ---- */
   let tex = null;
@@ -87,7 +94,7 @@ const Art = (() => {
     s = { c, x: b[0], y: b[1], w: c.width / k, h: c.height / k }; if (cache.size > 6) cache.clear(); cache.set(key, s); return s;
   }
   return {
-    U, RES, P, R, load, line, oval, poly, put, blit, figure, sheep, icon, turf, blob, cliff, pond,
+    U, RES, P, R, load, line, oval, poly, put, blit, figure, sheep, icon, prep, turf, blob, cliff, pond,
     ground: (n, ts, water) => canvas('G' + ts, [-n / 3 * U - 4, -4, n / 3 * U + 4, n / 3 * U + 52], 1.8, g => townGround(g, n, ts, water)),
     want, has,
     /** 城鎮建築的圖名；age 決定外觀等級，v 為變化編號，f 為風車影格 */
