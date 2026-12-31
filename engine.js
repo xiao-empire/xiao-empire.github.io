@@ -1162,6 +1162,8 @@
   /** 電腦打贏真人玩家時多搶的倍數：第 1 天約 1.2 倍，每天多兩成，第 15 天起 4 倍。只影響搬走的量，不影響次數與攻擊力；王座圍攻不算 */
   const plunder = (w, home, v, m, t) => home.npc && !v.npc && !v.camp && !m.wave ? 1 + Math.min(3, Math.max(0, t - w.p[v.owner].born) / hours(w, 24) / 5) : 1;
   /** 守方守住時，損失的人口不會超過進攻方（most）；先照比例算，超過才縮小 */
+  /** 一隊兵的總造價：每種兵的數量乘上訓練要花的四種資源合計 */
+  const worthOf = l => Object.keys(l).reduce((s, u) => s + l[u] * total(UNIT[u].cost), 0);
   const popOf = l => Object.keys(l).reduce((s, u) => s + l[u] * UNIT[u].up, 0);
   function holdLoss(w, units, f, most) {
     const n = popOf(units), lost = lose(w, units, Math.min(f, n ? most / n : 0));
@@ -1233,7 +1235,7 @@
     if (win) {
       left = Math.floor(carry() * plunder(w, home, v, m, t)); const safe = v.camp ? 0 : hidden(v), avail = RES.map(r => Math.max(0, Math.floor((v.r[r] - safe) * glowing(v, t)))), sum = total(avail) - avail[FOOD], f = sum ? Math.min(1, left / sum) : 0;
       loot = avail.map((n, i) => i === FOOD ? left > 0 ? n : 0 : Math.floor(n * f)); bulk = total(loot) - loot[FOOD]; RES.forEach((r, i) => { v.r[r] -= loot[i]; }); took = total(loot); more = Math.round(loot[FOOD] * (SPOIL - 1)); m.loot = loot.map((n, i) => n + (i === FOOD ? more : 0));
-      if (team.length) { const all = Math.max(1, carry()); for (const q of team) { const k = capacity(q.h, q.g.u) / all; q.g.loot = m.loot.map(n => Math.floor(n * k)); w.p[q.h.owner].stat.loot += total(q.g.loot); } m.loot = m.loot.map((n, i) => n - team.reduce((s, q) => s + q.g.loot[i], 0)); } // 戰利品照活著的部隊載重分
+      if (team.length) { const paid = q => count(q.g.u) ? worthOf(q.u) : 0, all = Math.max(1, (count(m.u) ? worthOf(sent) : 0) + team.reduce((n, q) => n + paid(q), 0)); for (const q of team) { const k = paid(q) / all; q.g.loot = m.loot.map(n => Math.floor(n * k)); w.p[q.h.owner].stat.loot += total(q.g.loot); } m.loot = m.loot.map((n, i) => n - team.reduce((s, q) => s + q.g.loot[i], 0)); } // 戰利品照各隊出兵的總造價分，不管折損多少；全軍覆沒的搬不走，不分
       const mine = total(m.loot); me.stat.raids++; me.stat.loot += mine; if (foe) foe.stat.lost += took; if (v.camp) me.stat.camps++;
       if (!raid && !v.camp && m.u.siege) broke = smash(w, v, m.u.siege, 1 + fx(home, 'siege'));
       if (!v.npc && !v.camp) dirty(v);
@@ -1698,5 +1700,5 @@
   }
   /** 某一圈在真實的第幾天開放 */
   const openDay = ring => Math.floor((OPEN[ring] - 1) / FAST) + 1;
-  return { FETE, BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, PAID, YOUNG, lane, has, dist, count, total, tech, cap, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, chase, act, view, cleanName };
+  return { worthOf, FETE, BASE, FAST, REVIVE, openDay, milkOf, SPOIL, PASS, NUKE, MINE, shieldOf, coverOf, SIZE, OPEN, ringOf, shut, MOOD, HOST, FORAY, N, RES, RES_NAME, AGES, AGE, BUILD, NODE, NODE_OF, VILLAGER, UNIT, UIDS, WOLF, KIND, TECH, QUESTS, PAID, YOUNG, lane, has, dist, count, total, tech, cap, terrain, hash, smooth, water, sizeOf, mid, soft, grid, gridFor, canPlace, findSpot, own, defOf: (v, units, by = null) => defence(v, power(units, by)), PACE, STUDY, QUICK, EARLY, quickOf, studyTime, RISE, ageTime, THRONE, surge, SHIELD, KEEP, HIT, FLY, STEPS, rank, rankTo, gearAt, baseOf, GEAR, nameAt, npcRank, nameOf, studying, running, ready, waiting, LABS, PLAN, known, fx, popFull, atMax, maxOf, touch: dirty, buildRate, atkOf, statOf, titleOf, index, resOf, slots, busy, dropFor, yieldAt, item, inQueue, canPay, atkMul, defMul, travelMs, capacity, guess, rate, create, join, migrate, rename, tick, chase, act, view, cleanName };
 });

@@ -429,7 +429,7 @@
     h += us.map(u => `<div class="u"><canvas data-unit="${u}"></canvas><div class="pick" style="grid-column:auto"><input id="sd-${u}" type="number" inputmode="numeric" min="0" placeholder="${myUnit(u)}" aria-label="${myUnit(u)}數量"><button data-do="fill:sd-${u}:${me.u[u]}">全部 ${me.u[u]}</button></div></div>`).join('');
     const ward = warded(t), cost = ward ? `<div class="eff ward" role="alert"><b>這次出兵會結束你的保護</b><span>保護還剩 ${left(V.prot)}。部隊一出發保護就立刻結束，其他玩家、電腦村莊和領主都能攻打你。</span><span>偵察和打狼穴不會結束保護。</span></div>` : '';
     if (kind === 'aid' && fullUp(t.id)) return h + `<div class="eff">已經有 ${V.club.team - 1} 隊援軍，連${esc(t.name)}最多 ${V.club.team} 隊。</div>`; if (kind === 'aid') return h + '<div class="eff" id="est"></div><p class="sub">援軍會留守到你召回，期間一樣佔你的人口、吃你的糧。不會結束你的保護。</p><button class="go" data-do="send">派出援軍</button>';
-    if (kind === 'muster') return h + '<div class="eff" id="est"></div>' + (ward ? cost.replace('這次出兵', '集結部隊出發時').replace('部隊一出發保護', '保護') : '') + '<p class="sub">盟友到齊後自動一起出發。等待時你的兵留在村裡守家，出發時還有多少就派多少。搶到的資源照各隊載重分，王旗歸你。</p><button class="go" data-do="muster">發起集結</button>';
+    if (kind === 'muster') return h + '<div class="eff" id="est"></div>' + (ward ? cost.replace('這次出兵', '集結部隊出發時').replace('部隊一出發保護', '保護') : '') + '<p class="sub">盟友到齊後自動一起出發。等待時你的兵留在村裡守家，出發時還有多少就派多少。搶到的資源照各隊出兵的總造價分，兵越多、越貴，分到越多。王旗歸你。</p><button class="go" data-do="muster">發起集結</button>';
     if (t.kin && kind !== 'scout') return h + `<div class="eff" id="est"></div><div class="eff"><span class="bad">${esc(t.name)}是你的盟友。攻擊會被${esc(t.clan)}除名，全盟都會記得。</span></div>${panel.sure === t.id ? cost + '<div class="two"><button class="go alt" data-do="spare">取消</button><button class="go" data-do="send">背叛並出發</button></div>' : `<button class="go alt" data-do="turn:${t.id}">攻擊盟友</button>`}`;
     return h + '<div class="eff" id="est"></div>' + (ward && panel.warn === t.id ? cost + '<div class="two"><button class="go alt" data-do="stay">先不要</button><button class="go" data-do="send">結束保護並出發</button></div>' : '<button class="go" data-do="send">出發</button>');
   }
@@ -444,7 +444,7 @@
     }
     if (kind === 'muster') {
       const mine = Object.keys(g).reduce((s, u) => s + E.atkOf(V.v, u) * g[u], 0), pals = mates().reduce((n, q) => n + q.atk, 0), i = intel(t.id), risk = i ? (mine + pals) / danger(i, t.id) : 0;
-      e.innerHTML = `<span>我 <b>${Math.round(mine)}</b></span><span>盟友 <b>${pals}</b></span><span>合計攻擊 <b>${Math.round(mine + pals)}</b></span>${risk ? `<span class="${risk < 1.3 ? 'bad' : ''}">${risk > 3 ? '幾乎沒有損失' : risk > 1.3 ? '會贏，有些損失' : '很可能打輸'}</span>` : '<span>還沒偵察，不知道勝算</span>'}`; return;
+      e.innerHTML = `<span>我 <b>${Math.round(mine)}</b></span><span>盟友 <b>${pals}</b></span><span>合計攻擊 <b>${Math.round(mine + pals)}</b></span><span>戰利品我分 <b>${Math.round(100 * E.worthOf(g) / Math.max(1, mates().reduce((n, q) => n + E.worthOf(q.u), E.worthOf(g))))}%</b></span>${risk ? `<span class="${risk < 1.3 ? 'bad' : ''}">${risk > 3 ? '幾乎沒有損失' : risk > 1.3 ? '會贏，有些損失' : '很可能打輸'}</span>` : '<span>還沒偵察，不知道勝算</span>'}`; return;
     }
     const a = Object.keys(g).reduce((s, u) => s + E.atkOf(V.v, u) * g[u], 0), i = intel(t.id), risk = i && kind !== 'scout' ? a / danger(i, t.id) : 0;
     e.innerHTML = `<span>單程 <b>${clock(E.travelMs({ speed: V.speed }, V.v, t, g, V.v))}</b></span>${kind === 'scout' ? '' : `<span>攻擊 <b>${Math.round(a)}</b></span><span>可搬 <b>${E.capacity(V.v, g)}</b>（${E.RES_NAME.grain}不佔）</span>`}${risk ? `<span class="${risk < 1.3 ? 'bad' : ''}">${risk > 3 ? '幾乎沒有損失' : risk > 1.3 ? '會贏，有些損失' : '很可能打輸'}</span>` : ''}`;
