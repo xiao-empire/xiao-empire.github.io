@@ -433,7 +433,7 @@
     for (const b of v.b) { const d = BUILD[b.k].drop; if (b.w || !d || !d.includes(r)) continue; if (b === t) return { b, d: 0 }; const m = mid(b), q = Math.max(.6, Math.hypot(m.x - c.x, m.y - c.y) - sizeOf(b.k) / 2); if (q < bd) { bd = q; best = b; } }
     return { b: best, d: bd };
   }
-  const CARRY = 2, UPKEEP = 1 / 40, GATHER = .08, /* 採集慢、村民越多每人採得越少，主要靠掠奪 */ DIG = 21, WALK = 1.3, GRAIN = 1.2, bonus = r => r === 'grain' ? GRAIN : 1; // GRAIN：糧食採集另外加快的倍數，電腦村莊也一樣
+  const CARRY = 2, UPKEEP = 1 / 40, GATHER = .12, /* 採集慢、村民越多每人採得越少，主要靠掠奪 */ DIG = 21, WALK = 1.3, GRAIN = 1.2, bonus = r => r === 'grain' ? GRAIN : 1; // GRAIN：糧食採集另外加快的倍數，電腦村莊也一樣
   const FOOD = RES.indexOf('grain'), MILK = .4, SPOIL = 2; // MILK：剪羊毛時附帶的糧食，是羊毛產量的幾倍；SPOIL：打贏搶到的糧食變幾倍，對方不會多損失。糧食不佔載重：只要有能載貨的兵，露在外面的糧全部搬走
   /** 一名村民在 t 工作的每分鐘產量（速度 1） */
   const yieldAt = (v, t, d = dropFor(v, t).d) => gather(v, resOf(t), d, v.p.length) * bonus(resOf(t)) * (t.k === 'farm' ? 1 + fx(v, 'farm') : 1);
