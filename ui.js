@@ -220,7 +220,7 @@
     const at = pl || Object.fromEntries(V.map.filter(o => o.npc && !o.camp && x.includes(o.name)).map(o => [o.name, [o.x, o.y]])), k = Object.keys(at).sort((a, b) => b.length - a.length); if (!k.length) return esc(x);
     return x.split(new RegExp(`(${k.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`)).map(q => esc(q) + (Object.hasOwn(at, q) ? xy(at[q]) : '')).join('');
   }
-  const flyHTML = () => { const f = V.fly, e = lacks(f.cost), hold = V.goal.hold; return `<h3>隨機飛</h3><p class="sub">付資源，城鎮隨機飛到地圖別處。隨時可用，來襲的敵軍會撲空。${hold ? '<b class="bad">現在飛走等於放棄王座，要從頭守起。</b>' : ''}</p><div class="top">${costHTML(f.cost)}</div><button class="go" data-do="fly" ${e ? 'disabled' : ''}>${e || (hold ? '放棄王座，付資源飛走' : '付資源隨機飛')}</button>`; };
+  const flyHTML = () => { const f = V.fly, e = lacks(f.cost), hold = V.goal.hold; return `<h3>隨機飛</h3><p class="sub">付資源，城鎮隨機飛到地圖別處。隨時可用，來襲的敵軍會撲空，在外的部隊帶著搶到的資源立刻回村。${hold ? '<b class="bad">現在飛走等於放棄王座，要從頭守起。</b>' : ''}</p><div class="top">${costHTML(f.cost)}</div><button class="go" data-do="fly" ${e ? 'disabled' : ''}>${e || (hold ? '放棄王座，付資源飛走' : '付資源隨機飛')}</button>`; };
   const lacks = c => { const w = wait(c); if (!w) return ''; if (E.RES.some((r, i) => V.cap < c[i])) return '容量不夠，先蓋倉庫'; const r = E.RES.filter((r, i) => c[i] > stock(r)).map(r => E.RES_NAME[r]).join('、'); return w === Infinity ? `缺${r}，派人去採` : `缺${r}，約 ${clock(Math.ceil(w / 5000) * 5000)}`; };
   const perHour = r => { const n = Math.round(V.rate[r] * 60); return n < 0 ? String(n) : '+' + n; };
   /** 地圖分區的開放倒數：超過一天也顯示到秒 */
@@ -581,7 +581,7 @@
     /** 集滿王旗後的快捷鍵：說明後果與還差的條件，再按一次才真的宣布獨立 */
     free() {
       const q = V.goal, T = E.THRONE, no = q.why || lacks(q.cost);
-      return `<h2>宣布獨立</h2><p class="sub">九面王旗都到手了。宣布獨立後，全村用 ${real(T.trek)}遷往王座之丘，領主的圍攻從抵達後開始，約每 ${real(T.gap)}一波，共 ${T.waves} 波。守住一天半就獲勝。</p><p class="sub">這段期間其他玩家照常來襲。失守會退回原地，王旗保留，半天後能再挑戰。</p><div class="top">${costHTML(q.cost)}</div>${q.wait ? `<p class="sub">元氣恢復還要 ${left(q.wait)}</p>` : ''}<button class="go" data-do="throne" ${no ? 'disabled' : ''}>${no || '確定，宣布獨立'}</button><button class="link" data-do="goalAll">看爭霸進度與九位領主</button>`;
+      return `<h2>宣布獨立</h2><p class="sub">九面王旗都到手了。宣布獨立後，在外的部隊立刻回村，全村用 ${real(T.trek)}遷往王座之丘，領主的圍攻從抵達後開始，約每 ${real(T.gap)}一波，共 ${T.waves} 波。守住一天半就獲勝。</p><p class="sub">這段期間其他玩家照常來襲。失守會退回原地，王旗保留，半天後能再挑戰。</p><div class="top">${costHTML(q.cost)}</div>${q.wait ? `<p class="sub">元氣恢復還要 ${left(q.wait)}</p>` : ''}<button class="go" data-do="throne" ${no ? 'disabled' : ''}>${no || '確定，宣布獨立'}</button><button class="link" data-do="goalAll">看爭霸進度與九位領主</button>`;
     },
     goal() {
       const q = V.goal, v = V.v, yes = '<span class="tag w">達成</span>', step = (ok, t, x) => `<div class="row"><span>${t}</span><span class="n st">${ok ? yes : x}</span></div>`, known = E.known(v), T = E.THRONE;

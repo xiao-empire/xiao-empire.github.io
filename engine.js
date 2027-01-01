@@ -1199,13 +1199,28 @@
     if (!count(m.u)) { w.m.splice(w.m.indexOf(m), 1); return; }
     const h = w.v[m.from]; m.back = true; m.at = at; m.s = t; m.end = t + travelMs(w, at, h, m.u, h);
   }
+  /** 部隊進村：兵歸隊，搶到的資源與鈾礦入庫；臨時徵召的解散 */
+  function unload(home, m) {
+    for (const u in m.u) home.u[u] = (home.u[u] || 0) + Math.max(0, m.u[u] - (m.lent && m.lent[u] || 0));
+    if (m.loot) RES.forEach((r, i) => { home.r[r] = Math.max(home.r[r], Math.min(cap(home), home.r[r] + m.loot[i])); }); if (m.ore) home.ore = (home.ore || 0) + m.ore; dirty(home);
+  }
+  /** 城鎮要搬走：v 在外的兵立刻回到村裡，出征、回程、支援盟友、跟著盟友集結的都算；已到手的戰利品一起帶回。同行盟友從半路各自回家。要在改變位置之前呼叫。回傳有沒有兵回來 */
+  function regroup(w, v, t) {
+    settle(w, v, t); const p = w.p[v.owner]; let n = 0; if (p && p.muster) disband(w, p, t);
+    const tell = (id, what) => { const h = w.v[id], q = h && w.p[h.owner]; if (q && !q.npc) report(w, q.id, note(h, `${v.name}搬走了，${what}的部隊已經回去。`)); };
+    for (const m of w.m.slice()) {
+      if (m.wave) continue;
+      if (m.from !== v.id) { const g = (m.with || []).find(g => g.from === v.id); if (g) { m.with = m.with.filter(q => q !== g); unload(v, { u: g.u }); n += count(g.u); tell(m.from, '一起出征'); } continue; }
+      if ((m.with || []).length) { const o = w.v[m.to], k = clamp((t - m.s) / Math.max(1, m.end - m.s), 0, 1); turnBack(w, m, t, { x: v.x + (o.x - v.x) * k, y: v.y + (o.y - v.y) * k }); }
+      const i = w.m.indexOf(m); if (i < 0) continue; w.m.splice(i, 1); if (!m.host) { unload(v, m); n += count(m.u); } // 領主征討的大軍不是守軍，直接散去
+    }
+    for (const id in w.v) { const o = w.v[id], l = (o.aid || []).filter(g => g.from === v.id); if (!l.length) continue; o.aid = o.aid.filter(g => !l.includes(g)); if (!o.aid.length) delete o.aid; for (const g of l) { unload(v, { u: g.u }); n += count(g.u); } dirty(o); tell(id, l.some(g => g.join) ? '來集結' : '來支援'); }
+    return n > 0;
+  }
   function arrive(w, m, t) {
     const home = w.v[m.from], v = w.v[m.to]; settle(w, home, t);
     if (m.back) {
-      for (const u in m.u) home.u[u] = (home.u[u] || 0) + Math.max(0, m.u[u] - (m.lent && m.lent[u] || 0));
-      if (m.loot) { RES.forEach((r, i) => { home.r[r] = Math.max(home.r[r], Math.min(cap(home), home.r[r] + m.loot[i])); }); dirty(home); }
-      if (m.ore) home.ore = (home.ore || 0) + m.ore;
-      w.m.splice(w.m.indexOf(m), 1); return;
+      unload(home, m); w.m.splice(w.m.indexOf(m), 1); return;
     }
     if (m.kind === 'aid') {
       settle(w, v, t); dirty(v); const p = w.p[home.owner], ours = p && !p.npc, host = w.p[v.owner];
@@ -1318,7 +1333,7 @@
     if (p.trek) {
       const rival = Object.values(w.p).find(q => q !== p && (q.hold || q.won)); p.trek = null;
       if (rival) { RES.forEach((r, i) => { v.r[r] += THRONE.cost[i]; }); dirty(v); return report(w, p.id, note(v, '王座之丘已被別人佔領，遷村折返，費用退回。')); }
-      p.old = { x: v.x, y: v.y }; v.x = w.hub.x; v.y = w.hub.y; p.hold = { s: t, end: t + hours(w, THRONE.hold), n: 0, next: t + hours(w, THRONE.gap) };
+      regroup(w, v, t); p.old = { x: v.x, y: v.y }; v.x = w.hub.x; v.y = w.hub.y; p.hold = { s: t, end: t + hours(w, THRONE.hold), n: 0, next: t + hours(w, THRONE.gap) };
       return report(w, p.id, note(v, '村莊抵達王座之丘。各方勢力正在集結，守滿一天半就獲勝。'));
     }
     if (p.foray <= t && (!p.hold || p.foray < p.hold.next)) return foray(w, p, t);
@@ -1364,19 +1379,19 @@
     const all = v.p.length * yieldAt(v, { k: 'farm' }, 2) * w.speed * 60 * FLY, now = total(RES.map(r => Math.max(0, plan(w, v).r[r]))) * 60 * FLY;
     const n = Math.min(cap(v), Math.max(50, Math.ceil(Math.max(all, now) / RES.length / 5) * 5)); return RES.map(() => n);
   }
-  /** 城鎮隨機飛到地圖別處：城內一切照舊，正在路上的敵軍撲空折返 */
+  /** 城鎮隨機飛到地圖別處：城內一切照舊，正在路上的敵軍撲空折返，自己在外的兵立刻回村 */
   function flee(w, p, v, hit, t) {
     const on = q => v.npc ? ringOf(w, q) === ringOf(w, v) : ringOf(w, q) === stage(w, t), s = freeSpot(w, 2.3, null, 0, on) || roomy(w, on) || freeSpot(w, 1, null, 0, on); if (!s) return false; // 電腦留在自己那一圈，玩家飛到已開放的地方
     for (const m of w.m.filter(m => m !== hit && m.to === v.id && !m.back)) { if (m.host) w.m.splice(w.m.indexOf(m), 1); else { turnBack(w, m, t); report(w, w.v[m.from].owner, note(w.v[m.from], `${v.name}已經遷走，部隊撲空折返。`)); } }
-    v.x = s.x; v.y = s.y; if (hit) { v.hp = KEEP; if (!v.lord) p.prot = Math.max(p.prot, t + hours(w, SHIELD)); if (!p.npc) report(w, p.id, { ...note(v, '主堡耐久歸零，城鎮飛到新位置，保護半天。主堡已經修好，建築、村民與部隊都還在。'), fly: 1 }); } return true;
+    regroup(w, v, t); v.x = s.x; v.y = s.y; if (hit) { v.hp = KEEP; if (!v.lord) p.prot = Math.max(p.prot, t + hours(w, SHIELD)); if (!p.npc) report(w, p.id, { ...note(v, '主堡耐久歸零，城鎮飛到新位置，保護半天。主堡已經修好，建築、村民與部隊都還在，在外的部隊也都回到村裡了。'), fly: 1 }); } return true;
   }
   const note = (v, text) => ({ type: 'note', from: v.name, fromId: v.id, to: v.name, toId: v.id, text });
   /** 守城失敗：退回原本的位置，王旗保留，過一段時間才能再遷 */
   function topple(w, p, v, t) {
-    const s = p.old && !shut(w, p.old, t) && !Object.values(w.v).some(o => o !== v && o.x === p.old.x && o.y === p.old.y) ? p.old : seat(w, stage(w, t)); if (s) { v.x = s.x; v.y = s.y; }
+    const s = p.old && !shut(w, p.old, t) && !Object.values(w.v).some(o => o !== v && o.x === p.old.x && o.y === p.old.y) ? p.old : seat(w, stage(w, t)); regroup(w, v, t); if (s) { v.x = s.x; v.y = s.y; }
     v.grit = Math.min(.32, (v.grit || 0) + .08); news(w, t, 'fall', `${v.name}失守王座，退回原地`, v); p.hold = null; p.old = null; p.wait = t + hours(w, THRONE.retry); w.m = w.m.filter(m => !(m.wave && m.to === v.id && !m.back)); report(w, p.id, note(v, `王座失守，村莊退回原地。王旗都還在，半天後可以再挑戰。守軍累積了經驗，防禦提高到 +${Math.round(v.grit * 100)}%。`));
   }
-  const throneWhy = (w, p, v) => p.won ? '已經稱霸天下' : p.hold ? '正在守護王座' : p.trek ? '正在遷村' : stage(w) ? `還要 ${until(w, 0)}才開放` : v.age < 4 ? `需要${AGES[4]}` : Object.keys(p.flags).length < LORDS.length ? `還差 ${LORDS.length - Object.keys(p.flags).length} 面王旗` : known(v) < THRONE.known ? `需要完成 ${THRONE.known} 項研究` : p.wait > w.now ? '元氣還沒恢復' : Object.values(w.p).some(q => q.hold || q.won) ? '王座已有人佔領' : w.m.some(m => m.from === v.id) || posted(w, v).length ? '等在外的部隊都回來' : '';
+  const throneWhy = (w, p, v) => p.won ? '已經稱霸天下' : p.hold ? '正在守護王座' : p.trek ? '正在遷村' : stage(w) ? `還要 ${until(w, 0)}才開放` : v.age < 4 ? `需要${AGES[4]}` : Object.keys(p.flags).length < LORDS.length ? `還差 ${LORDS.length - Object.keys(p.flags).length} 面王旗` : known(v) < THRONE.known ? `需要完成 ${THRONE.known} 項研究` : p.wait > w.now ? '元氣還沒恢復' : Object.values(w.p).some(q => q.hold || q.won) ? '王座已有人佔領' : '';
   function smash(w, v, n, k) {
     if (v.lord) return null;
     if (v.npc) { if (n < 4 || v.tier < 2) return null; v.tier--; for (const r of RES) v.r[r] = Math.min(v.r[r], cap(v)); return [{ k: '村莊規模', n: 1 }]; }
@@ -1567,13 +1582,13 @@
     /** 付資源，隨機飛到地圖別處 */
     fly(w, p, v) {
       const c = flyCost(w, v); if (!canPay(v, c)) return no(lack(v, c));
-      const hold = p.hold; if (hold) w.m = w.m.filter(m => !(m.wave && m.to === v.id && !m.back)); // 守王座時飛走等於放棄王座，圍攻散去，王旗保留
-      if (!flee(w, p, v, null, w.now)) return no('地圖上沒有空地了'); if (hold) { p.hold = null; p.old = null; } pay(v, c, -1); dirty(v); return yes(hold ? '放棄王座，城鎮飛到新的位置了' : '城鎮飛到新的位置了');
+      const hold = p.hold, n0 = count(v.u); if (hold) w.m = w.m.filter(m => !(m.wave && m.to === v.id && !m.back)); // 守王座時飛走等於放棄王座，圍攻散去，王旗保留
+      if (!flee(w, p, v, null, w.now)) return no('地圖上沒有空地了'); if (hold) { p.hold = null; p.old = null; } pay(v, c, -1); dirty(v); return yes((hold ? '放棄王座，城鎮飛到新的位置了' : '城鎮飛到新的位置了') + (count(v.u) > n0 ? '，在外的部隊都回來了' : ''));
     },
     /** 遷村到王座之丘 */
     throne(w, p, v) {
       const e = throneWhy(w, p, v); if (e) return no(e); if (!canPay(v, THRONE.cost)) return no(lack(v, THRONE.cost)); pay(v, THRONE.cost, -1);
-      p.prot = 0; p.trek = { s: w.now, end: w.now + hours(w, THRONE.trek) }; home(w, v, w.now); news(w, w.now, 'flag', `${v.name}宣布獨立，前往王座之丘`, v); return yes('宣布獨立！全村啟程前往王座之丘');
+      regroup(w, v, w.now); p.prot = 0; p.trek = { s: w.now, end: w.now + hours(w, THRONE.trek) }; home(w, v, w.now); news(w, w.now, 'flag', `${v.name}宣布獨立，前往王座之丘`, v); return yes('宣布獨立！全村啟程前往王座之丘');
     },
     quest(w, p, v) {
       const q = task(v, p); if (!q || q.age > v.age || !q.ok(v, p)) return no('任務還沒完成'); p.quest++; if (!q.gift) return yes();
