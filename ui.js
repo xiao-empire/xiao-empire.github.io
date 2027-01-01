@@ -1328,7 +1328,7 @@
       clearTimeout(slow); $('load').hidden = true; $('err').textContent = '圖片沒有載入完成，請檢查網路。';
       $('join').innerHTML = '<button class="go">重新載入</button>'; $('join').onsubmit = e => { e.preventDefault(); location.reload(); };
     });
-  /* ===== 新年煙火與獎勵：還沒領獎的人進遊戲後出現獎勵畫面，領完放最後一輪；其他人每次進遊戲都放約 5 秒煙火，不擋操作。期間與數量在 engine.js 的 FETE ===== */
+  /* ===== 新年煙火與獎勵：還沒領獎的人進遊戲後出現獎勵畫面，領完放最後一輪；其他人每次進遊戲都放約 5 秒煙火，放完顯示 Happy New Year，不擋操作。期間與數量在 engine.js 的 FETE ===== */
   {
     const box = $('fete'), HUES = ['#ffd54a', '#ff5a4d', '#5fd0ff', '#ff8ad8', '#8dff9a', '#c9a2ff', '#fff3c4'], any = a => a[Math.floor(Math.random() * a.length)]; let sky = null, bits = [], shells = [], next = 0, prev = 0, endAt = 0, busy = false, greeted = 0;
     const burst = (x, y, big) => {
@@ -1351,18 +1351,20 @@
       for (const s of shells) { s.vy += 300 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.y <= s.to || s.vy > -40) { s.done = 1; burst(s.x, s.y, endAt); } } shells = shells.filter(s => !s.done);
       for (const b of bits) { b.t += dt; if (b.flash) continue; const f = Math.exp(-b.drag * dt); b.vx *= f; b.vy = b.vy * f + 95 * dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.t < b.life);
     };
+    /* 煙火放完的祝賀字樣，約 4 秒後淡出；底下照常可以點 */
+    const wish = () => { sky = null; bits = []; shells = []; box.className = 'bye wish'; box.innerHTML = `<div role="status"><b>Happy New Year</b><span>${E.FETE.id}</span></div>`; box.hidden = false; setTimeout(() => { box.hidden = true; box.innerHTML = ''; }, 4200); };
     const show = t => {
-      if (box.hidden) return; if (endAt && t > endAt) { box.hidden = true; box.innerHTML = ''; sky = null; bits = []; shells = []; return; } requestAnimationFrame(show); if (document.hidden) { prev = t; return; } if (t - prev < 30) return;
+      if (box.hidden) return; if (endAt && t > endAt) return wish(); requestAnimationFrame(show); if (document.hidden) { prev = t; return; } if (t - prev < 30) return;
       const dt = Math.min(.05, (t - prev) / 1000); prev = t; fit(); if (t > next && (!endAt || t < endAt - 2600) && bits.length < 900) { launch(); if (Math.random() < .35) launch(); next = t + (endAt ? 170 : 420 + Math.random() * 380); } step(dt); draw();
     };
     const finale = () => { box.className = 'bye'; box.hidden = false; prev = performance.now(); endAt = prev + 5600; next = 0; };
-    const greet = () => { greeted = born; if (calm) return; box.innerHTML = '<canvas aria-hidden="true"></canvas>'; finale(); fit(); requestAnimationFrame(show); }; // 系統設定減少動態效果的人不放
+    const greet = () => { greeted = born; if (calm) return wish(); box.innerHTML = '<canvas aria-hidden="true"></canvas>'; finale(); fit(); requestAnimationFrame(show); }; // 系統設定減少動態效果的人只看到字樣
     const open = () => {
       greeted = born; const g = V.fete; box.className = ''; box.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gala"><p class="yr">${E.FETE.id}</p><h2 id="feteT">Happy New Year</h2><p>新年快樂！送你一份新年獎勵</p><ul>${E.RES.map((r, i) => `<li>${ico(r)}<b>+${g[i]}</b><small>${E.RES_NAME[r]}</small></li>`).join('')}</ul><button class="go" data-do="fete">領取獎勵</button></div>`;
       box.hidden = false; endAt = 0; next = 0; busy = false; prev = performance.now(); fit();
       if (calm) { for (const [x, y] of [[.25, .16], [.7, .12], [.5, .3]]) burst(sky.w * x, sky.h * y); bits = bits.filter(b => !b.flash); for (let i = 0; i < 12; i++) step(.04); draw(); } else requestAnimationFrame(show);
     };
-    DO.fete = async () => { if (busy) return; busy = true; const ok = await send({ type: 'fete' }); if (!ok && V.fete) { busy = false; return; } if (W) save(true); if (calm || !ok) { box.hidden = true; box.innerHTML = ''; sky = null; bits = []; return; } finale(); };
+    DO.fete = async () => { if (busy) return; busy = true; const ok = await send({ type: 'fete' }); if (!ok && V.fete) { busy = false; return; } if (W) save(true); if (calm || !ok) return wish(); finale(); };
     setInterval(() => { if (V && V.gala && !V.fete && greeted !== born && !V.out && !fork && !renewing && box.hidden && !document.hidden && Date.now() - born > 1200 && $('siren').hidden && $('start').hidden && !$('halt')) return greet(); if (V && V.fete && box.hidden && !document.hidden && !panel && !place && !picks.length && !V.out && !fork && !renewing && Date.now() - born > 1200 && $('siren').hidden && $('start').hidden && !$('halt')) open(); }, 500);
   }
   /* ===== 開發者加速：測試用，完成後整段刪除（連同 index.html 的 #dev 與 style.css 的 .dev）=====
