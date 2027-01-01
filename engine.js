@@ -1054,7 +1054,7 @@
   /** 沒有盟友還在路上，或玩家按了現在出發：到了的合成一隊；沒趕到的折返 */
   function depart(w, p, t) {
     const me = w.v[p.v], g = p.muster, to = w.v[g.to]; settle(w, me, t); const u = {}; for (const k in g.u) { const n = Math.min(g.u[k], me.u[k] || 0); if (n > 0) u[k] = n; }
-    const men = joined(w, p).filter(q => w.v[q.from] && count(q.u)), bad = !men.length ? '盟友沒有到' : !to ? '目標已經不在了' : checkSend(w, p, me, { to: g.to, kind: 'raid', units: u }) || (kin(w, me, to) ? '對方成了你的盟友' : p.hold || p.trek ? '你正在守王座' : '');
+    const men = joined(w, p).filter(q => w.v[q.from] && count(q.u)), bad = !men.length ? '盟友沒有到' : !to ? '目標已經不在了' : checkSend(w, p, me, { to: g.to, kind: 'raid', units: u }, 1) || (kin(w, me, to) ? '對方成了你的盟友' : p.hold || p.trek ? '你正在守王座' : '');
     if (bad) { disband(w, p, t, `集結取消：${bad}。盟友的部隊各自回家。`); return bad; }
     me.aid = me.aid.filter(q => !men.includes(q)); if (!me.aid.length) delete me.aid; launch(w, p, me, { to: g.to, kind: 'raid', units: u }); const m = w.m[w.m.length - 1];
     m.with = men.map(q => ({ from: q.from, u: q.u })); m.s = t; m.end = t + Math.max(travelMs(w, me, to, u, me), ...men.map(q => travelMs(w, me, to, q.u, w.v[q.from]))); // 走得最慢的決定全隊速度
@@ -1455,12 +1455,15 @@
   }
   const hired = p => { delete p.n; delete p.no; };
   const chosen = (v, ids) => Array.isArray(ids) ? v.p.filter(p => ids.includes(p.i)) : [];
-  function checkSend(w, p, v, a) {
+  /** 村裡還能調動的兵：已編入集結的要留著等出發 */
+  const freeOf = (p, v, u) => Math.max(0, (v.u[u] || 0) - (p.muster && p.muster.u[u] || 0)), held = (p, v, u) => `${titleOf(v, u)}有 ${Math.min(v.u[u] || 0, p.muster.u[u])} 名編入集結，不能另外調動`;
+  /** go 為真是集結本身出發，可以動用編入的兵 */
+  function checkSend(w, p, v, a, go) {
     if (!has(KIND, a.kind)) return '請選擇任務'; if (green(w, p)) return `${AGES[1]}還不能出兵，升到${AGES[YOUNG]}就開放`; const to = has(w.v, a.to) ? w.v[a.to] : null;
     if (!to || to.id === v.id) return '請選擇目標'; if (!reach(w, v, to, w.now)) return gate(w, ringOf(w, to)); if (a.kind !== 'scout' && a.kind !== 'aid' && lacks(p, to).length) return `先打贏領主 1 到 ${GUARDS}，還差${lacks(p, to).map(i => LORDS[i - 1][0]).join('、')}`;
     if (w.m.filter(m => m.from === v.id).length >= 40) return '在外的車隊太多了';
     const g = cleanUnits(a.units); if (!count(g)) return '請選擇部隊';
-    for (const u in g) { if (g[u] > (v.u[u] || 0)) return `${titleOf(v, u)}不夠`; if ((a.kind === 'scout') !== !!UNIT[u].scout) return a.kind === 'scout' ? `偵察只能派${titleOf(v, 'dog')}` : `${titleOf(v, 'dog')}只能偵察`; }
+    for (const u in g) { if (g[u] > (v.u[u] || 0)) return `${titleOf(v, u)}不夠`; if (!go && g[u] > freeOf(p, v, u)) return held(p, v, u); if ((a.kind === 'scout') !== !!UNIT[u].scout) return a.kind === 'scout' ? `偵察只能派${titleOf(v, 'dog')}` : `${titleOf(v, 'dog')}只能偵察`; }
     if (a.kind === 'aid') return !kin(w, v, to) ? '只能支援同盟的盟友' : w.p[to.owner].hold || w.p[to.owner].trek ? '對方正在守王座，外人進不去' : p.hold || p.trek ? '守王座時不能派援軍' : (q => q.size >= CLAN.team - 1 && !q.has(v.id))(guests(w, to)) ? `已經有 ${CLAN.team - 1} 隊援軍，連${to.name}最多 ${CLAN.team} 隊` : '';
     if (to.owner && a.kind !== 'scout' && safe(w, w.p[to.owner], w.now)) return '對方還在保護期'; if (vassal(to, p) && a.kind !== 'scout') return `${to.name}已向你稱臣`;
     return '';
@@ -1572,7 +1575,7 @@
     dismiss(w, p, v, a) {
       const n = int(a.n); if (!n) return no('請填數量');
       if (a.u === 'villager') { if (v.p.length - n < 4) return no('至少要留 4 名村民'); const at = index(v); v.p.sort((x, y) => !!at.get(x.j) - !!at.get(y.j)); v.p.splice(0, n); dirty(v); return yes(`${n} 名村民離開村莊`); }
-      if (!has(UNIT, a.u) || (v.u[a.u] || 0) < n) return no('村裡沒有這麼多'); v.u[a.u] -= n; dirty(v); return yes(`解散 ${n} 名${titleOf(v, a.u)}`);
+      if (!has(UNIT, a.u) || (v.u[a.u] || 0) < n) return no('村裡沒有這麼多'); if (n > freeOf(p, v, a.u)) return no(held(p, v, a.u)); v.u[a.u] -= n; dirty(v); return yes(`解散 ${n} 名${titleOf(v, a.u)}`);
     },
     /** 花資源修主堡；一次修一格（25），all 是全部修好 */
     repair(w, p, v, a) {

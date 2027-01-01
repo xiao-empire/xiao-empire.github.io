@@ -388,10 +388,12 @@
   const intel = id => V.v.intel[id], fatNow = id => { const i = intel(id); return i ? Math.max(0, Math.round(E.guess(i, now(), V.speed) / 5) * 5) : null; };
   const fatWord = n => n == null ? '還沒探過' : n < 80 ? '瘦羊' : n < 200 ? '普通' : n < 450 ? '肥羊' : '大肥羊';
   const danger = (i, id) => i.def || Object.keys(i.u).reduce((s, u) => s + i.u[u] * (u === 'wolf' ? 6.5 : (q => (q.df + q.dm) / 2)(E.gearAt(u, V.map.find(o => o.id === id)?.rk?.[u] || 1) || E.UNIT[u])), 0) * (1 + (i.guard ?? i.wall ?? 0) / 100) + i.flat;
+  /** 扣掉已編入集結、要留著等出發的兵 */
+  const inMuster = u => Math.min(V.v.u[u] || 0, V.club.muster && V.club.muster.u[u] || 0), freeOf = u => (V.v.u[u] || 0) - inMuster(u);
   function suggest(id) {
     const i = intel(id), need = Math.max(24, (i ? fatNow(id) * (1 - (i.food || 0)) : 50) * 1.05), foe = (i ? danger(i, id) : 15) * 1.8, g = {}; let c = 0, a = 0; const q = u => E.statOf(V.v, u);
-    for (const u of ['ram', 'sword', 'chariot']) while ((c < need || a < foe) && (g[u] || 0) < (V.v.u[u] || 0)) { g[u] = (g[u] || 0) + 1; c += q(u).cap; a += q(u).atk; }
-    if (V.v.tech.siege6) while (a < foe && (g.siege || 0) < (V.v.u.siege || 0)) { g.siege = (g.siege || 0) + 1; a += q('siege').atk; } // 地面部隊不夠才出動轟炸機
+    for (const u of ['ram', 'sword', 'chariot']) while ((c < need || a < foe) && (g[u] || 0) < freeOf(u)) { g[u] = (g[u] || 0) + 1; c += q(u).cap; a += q(u).atk; }
+    if (V.v.tech.siege6) while (a < foe && (g.siege || 0) < freeOf('siege')) { g.siege = (g.siege || 0) + 1; a += q('siege').atk; } // 地面部隊不夠才出動轟炸機
     return { g, ok: a >= foe * .75, full: c >= need };
   }
   function intelHTML(id) {
@@ -432,13 +434,14 @@
     h += `<div class="seg">${kinds.map(k => `<button class="${k === kind ? 'on' : ''}" data-do="kind:${k}">${E.KIND[k]}</button>`).join('')}</div>`;
     if (t.need && t.need.length && kind !== 'scout') return h + `<div class="eff"><span>先打贏領主 1 到 6，才能攻打這位領主。還差 ${t.need.join('、')}。</span></div>`;
     if (kind === 'muster') { if (V.club.muster) return h + (V.club.muster.to === t.id ? '' : '<p class="sub">一次只能發起一場集結。</p>') + musterHTML(); if (V.goal.hold || V.goal.trek) return h + '<div class="eff">守王座時不能集結。</div>'; h += levyHTML(); if (!willing().length) return h; }
-    const us = E.UIDS.filter(u => (me.u[u] || 0) > 0 && !!E.UNIT[u].scout === (kind === 'scout'));
-    if (!us.length) return h + `<div class="eff">村裡沒有${kind === 'scout' ? myUnit('dog') : '可出征的部隊'}</div><button class="go" data-do="need:${kind === 'scout' ? 'pen' : 'barracks'}">去訓練</button>`;
+    const kept = Object.fromEntries(E.UIDS.filter(u => inMuster(u)).map(u => [u, inMuster(u)])), stay = kind !== 'scout' && E.count(kept) ? `<div class="eff"><span>集結中，等出發：<b>${list(kept)}</b></span></div>` : ''; h += stay;
+    const us = E.UIDS.filter(u => freeOf(u) > 0 && !!E.UNIT[u].scout === (kind === 'scout'));
+    if (!us.length && stay) return h + '<p class="sub">其他部隊都不在村裡。集結出發或取消後，這些兵才能另外派出。</p>'; if (!us.length) return h + `<div class="eff">村裡沒有${kind === 'scout' ? myUnit('dog') : '可出征的部隊'}</div><button class="go" data-do="need:${kind === 'scout' ? 'pen' : 'barracks'}">去訓練</button>`;
     if (kind === 'muster') h += '<h3>我出的兵</h3>'; if (kind === 'raid') h += `<button class="go alt" data-do="suggest">依情報自動配兵</button>`;
-    h += us.map(u => `<div class="u"><canvas data-unit="${u}"></canvas><div class="pick" style="grid-column:auto"><input id="sd-${u}" type="number" inputmode="numeric" min="0" placeholder="${myUnit(u)}" aria-label="${myUnit(u)}數量"><button data-do="fill:sd-${u}:${me.u[u]}">全部 ${me.u[u]}</button></div></div>`).join('');
+    h += us.map(u => `<div class="u"><canvas data-unit="${u}"></canvas><div class="pick" style="grid-column:auto"><input id="sd-${u}" type="number" inputmode="numeric" min="0" placeholder="${myUnit(u)}" aria-label="${myUnit(u)}數量"><button data-do="fill:sd-${u}:${freeOf(u)}">全部 ${freeOf(u)}</button></div></div>`).join('');
     const ward = warded(t), cost = ward ? `<div class="eff ward" role="alert"><b>這次出兵會結束你的保護</b><span>保護還剩 ${left(V.prot)}。部隊一出發保護就立刻結束，其他玩家、電腦村莊和領主都能攻打你。</span><span>偵察和打狼穴不會結束保護。</span></div>` : '';
     if (kind === 'aid' && fullUp(t.id)) return h + `<div class="eff">已經有 ${V.club.team - 1} 隊援軍，連${esc(t.name)}最多 ${V.club.team} 隊。</div>`; if (kind === 'aid') return h + '<div class="eff" id="est"></div><p class="sub">援軍會留守到你召回，期間一樣佔你的人口、吃你的糧。不會結束你的保護。</p><button class="go" data-do="send">派出援軍</button>';
-    if (kind === 'muster') return h + '<div class="eff" id="est"></div>' + (ward ? cost.replace('這次出兵', '集結部隊出發時').replace('部隊一出發保護', '保護') : '') + '<p class="sub">盟友到齊後自動一起出發。等待時你的兵留在村裡守家，出發時還有多少就派多少。搶到的資源照各隊出兵的總造價分，兵越多、越貴，分到越多。王旗歸你。</p><button class="go" data-do="muster">發起集結</button>';
+    if (kind === 'muster') return h + '<div class="eff" id="est"></div>' + (ward ? cost.replace('這次出兵', '集結部隊出發時').replace('部隊一出發保護', '保護') : '') + '<p class="sub">盟友到齊後自動一起出發。等待時你的兵留在村裡守家，不能另外派出。出發時還有多少就派多少。搶到的資源照各隊出兵的總造價分，兵越多、越貴，分到越多。王旗歸你。</p><button class="go" data-do="muster">發起集結</button>';
     if (t.kin && kind !== 'scout') return h + `<div class="eff" id="est"></div><div class="eff"><span class="bad">${esc(t.name)}是你的盟友。攻擊會被${esc(t.clan)}除名，全盟都會記得。</span></div>${panel.sure === t.id ? cost + '<div class="two"><button class="go alt" data-do="spare">取消</button><button class="go" data-do="send">背叛並出發</button></div>' : `<button class="go alt" data-do="turn:${t.id}">攻擊盟友</button>`}`;
     return h + '<div class="eff" id="est"></div>' + (ward && panel.warn === t.id ? cost + '<div class="two"><button class="go alt" data-do="stay">先不要</button><button class="go" data-do="send">結束保護並出發</button></div>' : '<button class="go" data-do="send">出發</button>');
   }
@@ -575,7 +578,7 @@
   const chatEnd = () => { const b = $('body'); b.scrollTop = b.scrollHeight; };
   const PANEL = {
     unit() {
-      const u = panel.u, vil = u === 'villager', n = vil ? V.v.p.length - 4 : V.v.u[u] || 0, q = vil ? null : E.statOf(V.v, u);
+      const u = panel.u, vil = u === 'villager', n = vil ? V.v.p.length - 4 : freeOf(u), q = vil ? null : E.statOf(V.v, u);
       return `<h2>${vil ? '村民' : myUnit(u)}<small>${vil ? V.v.p.length : n} 人</small></h2>${q ? `<p class="sub">${role(u)}</p><div class="eff"><span>攻 <b>${+q.atk.toFixed(1)}</b></span><span>${dfs()[0]} <b>${+q.df.toFixed(1)}</b></span><span>${dfs()[1]} <b>${+q.dm.toFixed(1)}</b></span><span>人口 <b>${E.UNIT[u].up}</b></span></div>` : ''}<h3>解散</h3><p class="sub">解散後人口會空出來，資源不退還。${vil ? '至少要留 4 名村民。' : ''}</p><div class="pick"><input id="dz" type="number" inputmode="numeric" min="1" value="1" aria-label="解散數量"><button data-do="fill:dz:${Math.max(0, n)}">最多 ${Math.max(0, n)}</button><button class="go" data-do="dismiss:${u}" ${n > 0 ? '' : 'disabled'}>解散</button></div>`;
     },
     /** 集滿王旗後的快捷鍵：說明後果與還差的條件，再按一次才真的宣布獨立 */
