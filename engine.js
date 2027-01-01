@@ -1536,6 +1536,8 @@
     /** 出兵只有掠奪和偵察，打領主也一樣 */
     /** 把駐守在盟友那裡的援軍叫回來 */
     recall(w, p, v, a) { const o = has(w.v, a.to) ? w.v[a.to] : null; if (!o || !(o.aid || []).some(g => g.from === v.id)) return no('那裡沒有你的援軍'); home(w, o, w.now, g => g.from === v.id); dirty(o); return yes('援軍開始返回'); },
+    /** 請駐守在自己村裡的盟友援軍先回去；集結中的盟友不算，那要用取消集結 */
+    sendHome(w, p, v, a) { const at = g => g.from === a.from && !g.join; if (!(v.aid || []).some(at)) return no('這支援軍已經不在村裡'); home(w, v, w.now, at); return yes('盟友的援軍開始返回'); },
     send(w, p, v, a) { if (a.kind === 'aid') { const e = checkSend(w, p, v, a); if (e) return no(e); launch(w, p, v, a); return yes('援軍出發'); } if (a.kind !== 'scout') a = { ...a, kind: 'raid' }; const e = checkSend(w, p, v, a); if (e) return no(e); const o = w.v[a.to]; if (kin(w, v, o) && a.kind !== 'scout') { if (!a.sure) return no('對方是你的盟友，攻擊會被同盟除名'); leave(w, p, w.now, o); } launch(w, p, v, a); return yes(`${KIND[a.kind]}部隊出發`); },
     /** 集結：to 與 units 發起；now 現在出發；off 取消 */
     muster(w, p, v, a) {
