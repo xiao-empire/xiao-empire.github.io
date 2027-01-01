@@ -77,9 +77,11 @@
   function lastWord() { if (acct && acct.name && !fork && pushing && !sent && warm && warm.at > acct.sync) acct.put(warm.s, warm.at).catch(() => {}); }
   /** 讀雲端進度，決定用哪一份。changed：這台裝置有還沒存上去的進度；asked：剛登入，兩份都在就一定要問 */
   async function meet(changed, asked) {
-    const r = await acct.load(); skyBad = false; if (!r) { acct.saw(null, 0); return; } const w = mineNow();
+    const r = await acct.load(); skyBad = false; if (!r) { acct.saw(null, 0); blank = !mineNow(); return; } blank = false; const w = mineNow();
     if (w && !asked && (r.at === acct.seen || r.mine)) { acct.saw(r.at); return; }
-    const c = await unpack(r.s); if (w && (changed || asked)) { fork = { w: c, at: r.at }; if (W) show({ t: 'fork' }); else startForm(); return; }
+    const c = await unpack(r.s);
+    if (w && asked) { const same = w.seed === c.seed && w.born === c.born; if (same && (w.saved || w.now) > (c.saved || c.now)) { acct.saw(r.at, 0); return; } if (!same) shelve(w); }
+    else if (w && changed) { fork = { w: c, at: r.at }; if (W) show({ t: 'fork' }); else startForm(); return; }
     acct.saw(r.at, c.saved || c.now); if (W) await adopt(c); else { saved = c; startForm(); }
   }
   async function adopt(w) { await chasing; warm = null; $('out').hidden = true; delete $('out').dataset.t; saved = w; panel = null; actors.clear(); troops.clear(); await play(w); drawPanel(true); }
@@ -145,25 +147,30 @@
       setTimeout(turn, i ? 5000 : 1000, next);
     }; turn(row[0]);
   }
-  let saved = null;
+  let saved = null, sure = false, joining = '', blank = false, noSky = false; // blank：這個帳號的雲端沒有進度；noSky：這台沒有進度，雲端又讀不到，先不讓玩家開新局； sure：首頁按了拿回上一局，等玩家確認
+  /* 開新局前把舊的那一局留在這台裝置，按錯了可以拿回來 */
+  const LAST = 'cheyang-save-last', lastGame = () => parse(store.get(LAST)), shelve = w => { if (w && !w.over) store.set(LAST, JSON.stringify(w)); };
   const signRow = () => !acct ? '' : acct.name ? `<p class="sub">帳號：${esc(acct.name)}</p>` : '';
   function startForm() {
     const f = $('join'); if (fork) { f.innerHTML = '<p>這個帳號在別的地方也有進度，要用哪一份？</p>' + forkHTML(); f.onsubmit = e => e.preventDefault(); return; }
     if (acct && !acct.name) return acctForm();
+    if (noSky && !saved) { f.innerHTML = '<p>現在讀不到雲端的進度。你的進度沒有被刪除，請確認網路後再試一次。</p><button class="go">再試一次</button>' + signRow(); f.onsubmit = e => { e.preventDefault(); location.reload(); }; return; }
+    if (sure && saved && lastGame()) { f.innerHTML = `<p><b>要換回上一局嗎？</b><br>上一局：${gist(lastGame())}<br>現在這局：${gist(saved)}<br>現在這局會留著，之後還能再換回來。</p><button class="go">取消，繼續現在這局</button><button class="link" type="button" data-do="unwipe:ok">換回上一局</button>`; f.onsubmit = e => { e.preventDefault(); sure = false; startForm(); }; return; }
     if (online) {
       $('lead').textContent = '和其他玩家在同一張地圖上經營、結怨、開戰。';
       f.innerHTML = `<label class="f">村名（登入帳號）<input id="nm" maxlength="12" autocomplete="username" required></label><label class="f">密碼（至少 6 字）<input id="pw" type="password" minlength="6" autocomplete="current-password" required></label><button class="go" name="do" value="register">建立新村莊</button><button class="link" name="do" value="login">我已經有村莊，登入</button>`;
       f.onsubmit = async e => { e.preventDefault(); const how = e.submitter ? e.submitter.value : 'login'; $('err').textContent = ''; try { const r = await api(how, { name: $('nm').value, pass: $('pw').value }); if (!r.ok) { $('err').textContent = r.msg; return; } token = r.token; store.set('cheyang-token', token); begin(r.view); } catch { $('err').textContent = '連不上伺服器，請稍後再試。'; } };
     } else {
-      f.innerHTML = saved ? `<button class="go" name="do" value="go">繼續：${esc(saved.p.me.name)}</button><button class="link" name="do" value="new" type="button" data-do="fresh">重新開始</button>` + signRow()
-        : `<label class="f">幫你的城鎮取名（最多 12 個字）<input id="nm" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="go" value="new">開始建村</button>` + signRow();
+      const old = lastGame(), back = old ? `<button class="link" type="button" data-do="unwipe">拿回上一局：${esc(old.p.me.name)}</button>` : '';
+      f.innerHTML = saved ? `<button class="go" name="do" value="go">繼續：${esc(saved.p.me.name)}</button>${back}` + signRow()
+        : (blank ? `<p><b>帳號「${esc(acct.name)}」裡沒有進度。</b><br>第一次玩請直接取名。以前玩過的話，可能是登入了別的帳號，請換帳號登入。</p><button class="link" type="button" data-do="swap">換帳號登入</button>` : '') + `<label class="f">幫你的城鎮取名（最多 12 個字）<input id="nm" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="go" value="new">開始建村</button>${back}` + signRow();
       f.onsubmit = e => { e.preventDefault(); if (saved) return play(saved); const name = E.cleanName($('nm').value); if (!name) { $('err').textContent = '請先幫你的城鎮取名'; $('nm').focus(); return; } $('err').textContent = ''; const w = E.create({ seed: Math.floor(Math.random() * 1e6), now: Date.now(), speed: E.PACE }); E.join(w, 'me', name); w.post = newest(); play(w); save(true); };
     }
   }
   async function boot() {
     if (online) { startForm(); if (token) try { const r = await api('view'); if (r.ok) begin(r.view); } catch { $('err').textContent = '連不上伺服器，請稍後再試。'; } return; }
     saved = parse(store.get(KEY)); startForm();
-    if (acct && acct.name) { const d = dirty(); skyRead = true; if (!saved) $('join').innerHTML = '<p>正在讀取雲端進度</p>'; try { await meet(d); } catch { skyBad = true; } finally { skyRead = false; if (!W && !fork) startForm(); } }
+    if (acct && acct.name) { const d = dirty(); skyRead = true; $('join').innerHTML = '<p>正在讀取帳號的雲端進度</p>'; setTimeout(() => { if (saved && skyRead && !W && !fork) startForm(); }, 8000); try { await meet(d); } catch { skyBad = true; noSky = !saved; } finally { skyRead = false; if (!W && !fork) startForm(); } }
     if (window.BUILD) { const d = TRIED.get(); if (d.done) { TRIED.set({ v: d.v, t: d.t }); if (d.done === 'must') $('err').textContent = '更新完成，按「繼續」回到遊戲。'; else if (saved && !W && !fork && (!acct || acct.name)) { await play(saved); try { scene = d.scene === 'map' ? 'map' : 'town'; const c = JSON.parse(d.cam); for (const k in cam) Object.assign(cam[k], c[k]); } catch { /* 回到預設位置 */ } nav(); toast(notices() ? '已更新到最新版，改了什麼寫在信件裡' : '已更新到最新版'); } } }
     window.claude?.hot?.snapshot?.(() => ({ save: W ? JSON.stringify(W) : null }));
     window.claude?.hot?.ready?.(d => { const w = d && d.save && parse(d.save); if (w && !W) play(w); });
@@ -619,7 +626,7 @@
     club: () => clubHTML(),
     acct: () => acct.name ? `<h2>雲端存檔</h2><div class="eff"><span><b>帳號：${esc(acct.name)}</b><br>${skyState()}</span></div><p class="sub">縮到背景或關掉網頁時會自動存，玩的時候每分鐘也會存。換手機或瀏覽器，登入同一個帳號就能接著玩。</p>${fork ? '<button class="go" data-do="forked">選擇進度</button>' : '<button class="go" data-do="pushNow">現在就存</button>'}<button class="link" data-do="acctOut">登出</button>` : `<h2>保存進度</h2><p>登入後會自動存到雲端，關掉網頁或換手機都能接著玩。</p>${acctHTML()}`,
     fork: () => fork ? `<h2>選擇進度</h2><p>這個帳號在別的地方也有進度，要用哪一份？</p>${forkHTML()}` : null,
-    fresh: () => `<h2>確定要重新開始？</h2><div class="eff"><span><b>警告：刪除後無法復原。</b>${esc(V.v.name)}的城鎮、部隊、研究和 ${V.goal.flags} 面王旗都會消失，並從第 1 天重來。</span></div><button class="go alt" data-do="setup">取消，繼續玩</button><p style="margin:14px 0 0"><button class="go" data-do="wipe">刪除並重新開始</button></p>`,
+    fresh: () => `<h2>確定要重新開始？</h2><div class="eff"><span><b>警告：刪除後無法復原。</b>${esc(V.v.name)}的城鎮、部隊、研究和 ${V.goal.flags} 面王旗都會消失，並從第 1 天重來。</span></div><button class="go" data-do="setup">取消，繼續玩</button><label class="f" style="margin-top:18px">真的要刪除，請輸入城鎮名稱「${esc(V.v.name)}」<input id="nm3" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="nm3E" role="alert"></p><button class="link" data-do="wipeOk">刪除並重新開始</button>`,
     full: () => `<h2>全螢幕</h2><h3>iPhone</h3><p class="sub">iPhone 不開放網頁自己變成全螢幕。把遊戲加到主畫面，從圖示打開就沒有網址列。</p><ol class="steps"><li>用 Safari 打開這個遊戲的網址</li><li>按「分享」，選「加入主畫面」</li><li>「以網頁 App 打開」保持開啟，再按「加入」</li></ol><p class="sub">要離開時，像一般 App 一樣往上滑就好。圖示和 Safari 的進度分開存，建議一開始就從圖示玩。</p><h3>Android</h3><p class="sub">用 Chrome 打開網址，直接按這顆全螢幕按鈕就可以，再按一次離開。</p>`,
     title: () => `<h2>城鎮改名</h2><p class="sub">目前叫${esc(V.v.name)}。改名免費，帳號名稱不會變。</p><label class="f">新的城鎮名稱（最多 12 個字）<input id="nm2" maxlength="12" placeholder="輸入城鎮名稱" autocomplete="off" autocapitalize="off" spellcheck="false"></label><p id="nmE" role="alert"></p><button class="go" data-do="titled">確定改名</button><button class="go alt" data-do="setup">取消</button>`,
     skip: () => `<h2>跳過新手教學？</h2><p class="sub">所有按鈕會打開，任務和獎勵都還在。教學跳過後不能再打開。</p><button class="go alt" data-do="setup">取消，繼續教學</button><button class="go" style="margin-top:10px" data-do="skipped">跳過教學</button>`,
@@ -774,13 +781,13 @@
     turn(id) { const g = picked(); panel.sure = id; drawPanel(); for (const u in g) if ($('sd-' + u)) $('sd-' + u).value = g[u]; estimate(); }, spare() { panel.sure = null; drawPanel(); },
     async join(q) { if (await send({ type: 'join', no: q === 'no' ? 1 : 0 }) && q !== 'no') show({ t: 'club' }); else drawPanel(); }, quit(q) { panel.quit = q !== 'no'; drawPanel(); }, async quitClub() { await send({ type: 'quit' }); if (panel) panel.quit = false; drawPanel(); },
     title: () => show({ t: 'title' }), async titled() { const n = E.cleanName($('nm2').value); if (!n) { $('nmE').textContent = '請輸入城鎮名稱'; return; } if (await send({ type: 'name', name: n })) show({ t: 'setup' }); },
-    renew: () => renew(true), acct: () => show({ t: 'acct' }), forked: () => show({ t: 'fork' }), async acctOut() { // 確定存好才登出，並清掉這台的進度，下一個人不會接到別人的村莊
+    swap() { if (!acct || W || saved) return; blank = false; acct.out(); startForm(); }, renew: () => renew(true), acct: () => show({ t: 'acct' }), forked: () => show({ t: 'fork' }), async acctOut() { // 確定存好才登出，並清掉這台的進度，下一個人不會接到別人的村莊
       if (!fork) { await DO.pushNow(); if (fork) return; if (acct.sync < W.saved) return toast('還沒存到雲端，連上網路後再登出'); } else return toast('請先選擇要用哪一份進度');
-      acct.out(); W = null; try { localStorage.removeItem(KEY); } catch { /* 本來就沒存 */ } location.reload();
+      acct.out(); W = null; try { localStorage.removeItem(KEY); localStorage.removeItem(LAST); } catch { /* 本來就沒存 */ } location.reload();
     },
     async pushNow() { await pushing; save(); const at = W.saved; pushAt = 0; await push(); toast(fork ? '' : acct.sync >= at ? '已存到雲端' : '連不上雲端，請稍後再試'); redraw(); },
     async acctGo(how) {
-      const n = E.cleanName($('acN').value), p = $('acP').value, say = m => { const e = $('acE'); if (e) e.textContent = m; }; if (acctBusy) return; if (!n) return say('請輸入帳號名稱'); if (how === 'join') { if (p.length < 8) return say('新密碼至少要 8 個字'); const q = p.toLowerCase(); if (/^(.)\1+$/.test(q) || '01234567890123456789 98765432109876543210 abcdefghijklmnopqrstuvwxyz qwertyuiopasdfghjklzxcvbnm'.includes(q) || /^(password|passw0rd|qwerty|asdf|abc|iloveyou|a)\d{0,8}$/.test(q) || q === n.toLowerCase()) return say('這組密碼太容易被猜中，請換一組'); } else if (p.length < 6) return say('密碼至少要 6 個字');
+      const n = E.cleanName($('acN').value), p = $('acP').value, say = m => { const e = $('acE'); if (e) e.textContent = m; }; if (acctBusy) return; if (!n) return say('請輸入帳號名稱'); if (how === 'join') { if (p.length < 8) return say('新密碼至少要 8 個字'); const q = p.toLowerCase(); if (/^(.)\1+$/.test(q) || '01234567890123456789 98765432109876543210 abcdefghijklmnopqrstuvwxyz qwertyuiopasdfghjklzxcvbnm'.includes(q) || /^(password|passw0rd|qwerty|asdf|abc|iloveyou|a)\d{0,8}$/.test(q) || q === n.toLowerCase()) return say('這組密碼太容易被猜中，請換一組'); if (joining !== n) { joining = n; return say(`「${n}」會是全新的帳號，從頭開始玩。以前玩過請按「登入」。確定是第一次玩，再按一次「建立新帳號」。`); } } else if (p.length < 6) return say('密碼至少要 6 個字');
       acctBusy = true; say('連線中'); let ok = false; try { await acct[how](n, p); ok = true; if (how === 'login') await meet(true, true); } catch (m) { if (ok) acct.out(); ok = false; say(typeof m === 'string' ? m : '連不上雲端，請稍後再試'); } finally { acctBusy = false; }
       if (!ok || fork) return; if (!W) return startForm(); if (panel && panel.t === 'acct') { toast(how === 'join' ? '帳號建好了，進度會自動保存' : '登入成功'); await DO.pushNow(); }
     },
@@ -813,8 +820,9 @@
     rep(id) { show({ t: 'report', box: 'war', rep: +id }); if (V.rep.some(r => r.id === +id && r.fresh)) send({ type: 'read', id: +id }); }, readAll(k) { if (k === 'mail') noticed(); send({ type: k === 'mail' ? 'open' : 'read' }); }, by(k) { panel.by = k; drawPanel(); },
     trip(id) { const m = V.m.find(q => q.id === id), o = m && goal(m); if (o) focusOn(o); },
     goto(id) { const o = V.map.find(m => m.id === id); if (!o) return; if (o.shut) return toast(`${o.name}還要 ${countdown(o.shut)} 才開放`); scene = 'map'; target = id; show({ t: 'target' }); focusOn(o); },
-    fresh() { if (V) show({ t: 'fresh' }); else { saved = null; startForm(); } },
-    wipe() { $('out').hidden = true; W = null; V = null; saved = null; panel = null; place = null; picks = []; actors.clear(); troops.clear(); mustered = null; $('sheet').hidden = true; document.body.classList.remove('open'); $('hud').hidden = true; $('start').hidden = false; startForm(); }, logout() { store.set('cheyang-token', ''); location.reload(); },
+    fresh() { if (V) show({ t: 'fresh' }); }, unwipe(ok) { const w = lastGame(); if (!w) return; if (saved && !ok) { sure = true; return startForm(); } sure = false; shelve(saved); saved = w; startForm(); },
+    wipeOk() { if ($('nm3').value.trim() !== V.v.name) { $('nm3E').textContent = '城鎮名稱不一樣，沒有刪除'; return; } DO.wipe(); },
+    wipe() { blank = false; $('out').hidden = true; shelve(W); W = null; V = null; saved = null; panel = null; place = null; picks = []; actors.clear(); troops.clear(); mustered = null; $('sheet').hidden = true; document.body.classList.remove('open'); $('hud').hidden = true; $('start').hidden = false; startForm(); }, logout() { store.set('cheyang-token', ''); location.reload(); },
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (!b || b.disabled) return; const [f, ...a] = b.dataset.do.split(':'); clearTimeout(press); press = 0; const old = b.closest('#body') ? leave() : null; DO[f](...a); if (f !== 'back') trail(old); if (coaching()) coach(); if (stale) release(); });
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nm2' && !e.isComposing) { e.preventDefault(); DO.titled(); return; } if (e.key === 'Enter' && e.target.id === 'letter' && !e.isComposing) { e.preventDefault(); DO.mail(); } });
