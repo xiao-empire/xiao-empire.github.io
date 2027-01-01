@@ -135,7 +135,7 @@
     E.tick(W, t); begin(E.view(W, 'me')); if (away) { const hit = V.rep.filter(r => r.type === 'def' && r.t > away); toast(hit.length ? `離線期間被攻擊 ${hit.length} 次，守住 ${hit.filter(r => r.win).length} 次${V.rep.some(r => r.fly && r.t > away) ? '，主堡耐久歸零，城鎮已飛到新位置' : ''}` : '離線期間村莊平安'); } if (W.nuked) { delete W.nuked; toast('新增核武時代：蓋好核能研究所就能從現代時代升級，中圈也多了鈾礦營地'); } if (W.brisk) { delete W.brisk; delete W.sooner; toast('遊戲速度變成 2 倍：所有時間減半，你的進度保留'); } if (W.sooner) { delete W.sooner; toast(`開放日提前：中圈第 ${E.openDay(1)} 天，正中央第 ${E.openDay(0)} 天。這次不會淘汰你`); } if (W.redrawn) { delete W.redrawn; toast(`地圖變大並重新分區：外圈先開放，第 ${E.openDay(1)} 天前 30 名晉級中圈，第 ${E.openDay(0)} 天前 10 名進正中央`); } if (W.unwalled) { toast(`城牆已取消：拆掉 ${W.unwalled} 段，資源全數退回`); delete W.unwalled; } if (W.gifted) { delete W.gifted; toast('補發時代升級獎勵，明細在戰報'); } if (W.shrunk) { delete W.shrunk; toast('數值已縮小：資源、費用與戰力一起換算好了'); } if (W.widened) { delete W.widened; toast('城鎮變大了：四周多出空地與資源，原有建築都在中央'); } if (W.joined) { toast(`多了 ${W.joined} 個電腦村莊，地圖也放大了，所有村莊的位置重新安排${W.ninth ? '，新增第九位領主' : ''}`); delete W.joined; delete W.ninth; } if (W.hurried) { delete W.hurried; toast('整局變短了：建造、研究、行軍與採集都變快，你的進度保留'); } if (W.slowed) { delete W.slowed; show({ t: 'goal' }); toast('新增九位領主與王座之戰'); } if (W.moved) { delete W.moved; toast('城鎮已改版：資源、部隊與村民都帶過來了'); } save();
   }
   let born = 0;
-  function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); if (aim) { aim = null; coach(); } setTimeout(() => { if (V && notices() && !(panel && panel.to === 'post')) toast('收到更新公告，在「訊息」的「信件」裡'); }, 3000); }
+  function begin(v) { born = Date.now(); $('start').hidden = true; $('hud').hidden = false; setView(v); center(); if (aim) { aim = null; coach(); } setTimeout(function tell() { if (due || swept || $('toast').classList.contains('on')) return setTimeout(tell, 1000); if (V && notices() && !(panel && panel.to === 'post')) toast('收到更新公告，在「訊息」的「信件」裡'); }, 3000); }
 
   /** 首頁輪播：六個時代隨機排，每 5 秒換一張；記住最近三次打開時的第一張，這次不從它們開始。下一張下載好才換，進遊戲後停止 */
   function slides() {
@@ -1088,12 +1088,19 @@
     const jobs = [...v.b.filter(b => E.BUILD[b.k].work), ...v.n.filter(n => Math.hypot(n.x - E.N / 2, n.y - E.N / 2) < 11 && n.k !== 'flock')]; v.p = jobs.slice(0, 26).map((j, i) => ({ i: 900 + i, j: j.i, was: '' })); v.u = { sword: 6, ram: 3, chariot: 2 }; return v;
   }
   /* 升級時代的瞬間：由領主廳往外，一棟棟換成新時代的樣子；look 是目前畫面上的時代 */
-  let look = 0, was = 0, swept = 0, mine = false; const lit = {}, ranks = {};
+  let look = 0, was = 0, swept = 0, mine = null, due = 0, backAt = -1e5; const lit = {}, ranks = {};
+  /* 離線時升級完成：W.aged 記住玩家最後看到的時代，回來先畫那個時代，等提示和擋住城鎮的面板都收起來，再播升級畫面 */
+  const LATE = 2400, covered = () => view < cv.h - 1 || !$('fete').hidden; document.addEventListener('visibilitychange', () => { if (!document.hidden) backAt = performance.now(); });
   const sPack = (u, r) => 's' + (r === E.STEPS[u] ? 6 : r === E.STEPS[u] - 1 ? 5 : r); // 每個兵種的最後兩階是現代與核武時代，圖在 s5、s6
   function dress(v, t) {
-    if (mine !== !!V) { mine = !!V; look = swept = 0; for (const u in ranks) delete ranks[u]; } // 從開場背景進到自己的城鎮，直接換上，不播升級
+    const own = V && (W || true); if (mine !== own) { mine = own; look = own && W && W.aged < v.age ? W.aged : 0; swept = due = 0; if (look) { backAt = t; A.want('t' + look).catch(() => {}); } for (const u in ranks) delete ranks[u]; } // 從開場背景進到自己的城鎮，直接換上；離線期間升級過才從舊時代開始
     if (swept && t - swept > 6000) swept = 0;
-    const n = v.age; if (look !== n) { if (!look || n < look || calm) { if (A.has('t' + n) || !look) { look = was = n; } else A.want('t' + n).catch(() => {}); } else if (A.has('t' + n)) { was = look; look = n; swept = t; } else A.want('t' + n).catch(() => {}); }
+    const n = v.age; if (look !== n) {
+      if (!A.has('t' + n)) A.want('t' + n).catch(() => {}); const late = due || t - backAt < LATE; // 剛回到遊戲
+      if (!look || n < look) { if (A.has('t' + n) || !look) { look = was = n; due = 0; } }
+      else if (late && !due) due = Math.max(t, backAt) + LATE;
+      else if (A.has('t' + n) && (!late || t >= due && !covered())) { was = calm ? n : look; look = n; swept = calm ? 0 : t; if (late) toast(`離線期間升級到${E.AGES[n]}，獎勵已入庫`); due = 0; }
+    } else if (V && W && (!swept || t - swept > 3000)) W.aged = n; // 播完才算看過
     if (t > 5000) A.want('b' + n).catch(() => {}); // 這個時代的施工圖
     if (n < E.AGES.length - 1 && t > 8000) A.want('t' + (n + 1)).catch(() => {}); // 先備好下一個時代
     for (const u of E.UIDS) { const r = E.rank(v, u), pack = sPack(u, r); if (ranks[u] === r) continue; if (!ranks[u]) ranks[u] = r; else if (A.has(pack)) { if (r > ranks[u] && !calm) lit[u] = t; ranks[u] = r; } else A.want(pack).catch(() => {}); }
@@ -1333,7 +1340,7 @@
   }
   let slow = 0; // 8 秒沒有進展就說明是網路慢，不是當機
   /** 開場先抓存檔所在時代的圖，新玩家就是第一個時代 */
-  function ahead() { let v = null; try { const w = JSON.parse(store.get(KEY)); v = w.v[w.p.me.v]; } catch { /* 沒有存檔 */ } return v ? ['t' + v.age, ...E.UIDS.map(u => sPack(u, E.rank(v, u)))] : ['t1', 's1']; }
+  function ahead() { let v = null, w; try { w = JSON.parse(store.get(KEY)); v = w.v[w.p.me.v]; } catch { /* 沒有存檔 */ } return v ? [...new Set(['t' + v.age, 't' + (w.aged || v.age)]), ...E.UIDS.map(u => sPack(u, E.rank(v, u)))] : ['t1', 's1']; }
   const patience = () => { clearTimeout(slow); slow = setTimeout(() => { $('loadT').textContent = '網路較慢，還在載入'; }, 8000); };
   slides(); patience();
   A.load(n => { if ($('loadN').textContent === n + '%') return; patience(); $('loadT').textContent = '遊戲載入中'; $('loadN').textContent = n + '%'; $('loadB').style.width = n + '%'; $('load').setAttribute('aria-valuenow', n); }, ahead())
