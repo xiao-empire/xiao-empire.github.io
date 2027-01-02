@@ -565,11 +565,14 @@
   const SIZE = 40, OPEN = [10, 5, 1]; // 每一圈在第幾天開放
   const ringOf = (w, o) => Math.max(Math.abs(Math.floor(o.x * 5 / w.size) - 2), Math.abs(Math.floor(o.y * 5 / w.size) - 2));
   const dawn = w => w.p.me ? w.p.me.born : w.epic; // 天數從玩家建村那天起算；多人世界從開服起算
-  const stage = (w, t = w.now) => { const d = (t - dawn(w)) / hours(w, 24) + 1; return d >= OPEN[0] ? 0 : d >= OPEN[1] ? 1 : 2; };
+  const stage = (w, t = w.now) => { if (w.rush && t >= w.rush.t) return 0; const d = (t - dawn(w)) / hours(w, 24) + 1; return d >= OPEN[0] ? 0 : d >= OPEN[1] ? 1 : 2; };
   const PASS = [10, 30]; // 進正中央、進中圈各取幾名
   const shut = (w, o, t) => ringOf(w, o) !== stage(w, t); // 還沒開放或已經關閉
   /** 某一圈開放的時刻，與還要多久的文字（給指令被拒絕時的說明用） */
-  const opensAt = (w, ring) => dawn(w) + hours(w, 24) * (OPEN[ring] - 1);
+  const opensAt = (w, ring) => { const t = dawn(w) + hours(w, 24) * (OPEN[ring] - 1); return !ring && w.rush ? Math.min(t, w.rush.t) : t; };
+  /** 有人（真人或電腦）集滿九面王旗，正中央就不等開放日，當場開放（w.rush），由 tick 接著 climb。中圈開放後才算；集滿的人不論名次都能進去 */
+  const nine = p => !!p.flags && Object.keys(p.flags).length >= LORDS.length;
+  const hasten9 = (w, t) => { if (w.league !== 1 || w.rush) return; const p = Object.values(w.p).find(q => !q.out && w.v[q.v] && nine(q)); if (p && opensAt(w, 0) > t) w.rush = { t, name: w.v[p.v].name, v: p.v }; };
   const until = (w, ring) => { const h = Math.max(1, Math.ceil((opensAt(w, ring) - w.now) / 36e5)); return h >= 24 ? `${Math.floor(h / 24)} 天${h % 24 ? ` ${h % 24} 小時` : ''}` : `${h} 小時`; };
   /** 最強的第 7 到 9 位領主：先打贏第 1 到 6 位才能攻打。還差的領主編號；沒有資格時他們也不會來征討，只能先偵察 */
   const gate = (w, ring) => ring > stage(w) ? '那一區已經關閉' : `那一區還要 ${until(w, ring)}才開放`;
@@ -625,7 +628,7 @@
   }
   /** 下一圈開放。mercy：更新前的舊進度，真人不淘汰 */
   function climb(w, t, mercy) {
-    const from = w.league, to = w.league = w.stage = from - 1, list = order(w, from), pass = list.filter((v, i) => i < PASS[to] || mercy && !v.npc), all = Object.values(w.v);
+    const from = w.league, to = w.league = w.stage = from - 1, list = order(w, from), rush = !to && w.rush, pass = list.filter((v, i) => i < PASS[to] || mercy && !v.npc || !to && nine(w.p[v.owner])), all = Object.values(w.v);
     // 路上的部隊立刻回村，村莊都要搬了；王座圍攻照常
     for (const m of w.m) { const h = w.v[m.from]; if (m.wave || !h) continue; if (!m.host) for (const u in m.u) h.u[u] = (h.u[u] || 0) + Math.max(0, m.u[u] - (m.lent && m.lent[u] || 0)); for (const g of m.with || []) { const o = w.v[g.from]; if (o) { for (const u in g.u) o.u[u] = (o.u[u] || 0) + g.u[u]; dirty(o); } } if (m.back && m.loot) RES.forEach((r, i) => { h.r[r] = Math.max(h.r[r], Math.min(cap(h), h.r[r] + m.loot[i])); }); if (m.back && m.ore) h.ore = (h.ore || 0) + m.ore; dirty(h); }
     w.m = w.m.filter(m => m.wave); for (const v of all) if (v.aid) { for (const g of v.aid) { const h = w.v[g.from]; if (h) { for (const u in g.u) h.u[u] = (h.u[u] || 0) + g.u[u]; dirty(h); } } delete v.aid; }
@@ -636,11 +639,13 @@
     const deck = [...go].map(v => [rnd(w), v]).sort((a, b) => a[0] - b[0]).map(q => q[1]); for (const v of deck) v.x = v.y = -999; for (const v of deck) { const s = seat(w, to); if (s) { v.x = s.x; v.y = s.y; } }
     if (!to) for (let i = 0; i < 4; i++) for (const v of deck) { const x = v.x, y = v.y, on = q => ringOf(w, q) === to, sum = () => all.reduce((n, o) => n + (o !== v && w.v[o.id] ? crush(o, v) * (o.npc || o.camp ? 1 : 3) : 0), w.hub ? crush(w.hub, v) : 0), was = sum(); v.x = v.y = -999; const s = roomy(w, on); if (s) { v.x = s.x; v.y = s.y; } if (!s || sum() >= was) { v.x = x; v.y = y; } } // 正中央很擠，全部放好後再逐一挪到比較寬的地方
     for (const v of lords) rise(w, v); for (const v of pass) if (v.npc) rise(w, v);
+    if (rush) news(w, t, 'flag', `${rush.name}集滿九面王旗，正中央提前開放`, w.v[rush.v]);
     news(w, t, 'flag', `${RING[to]}開放，${pass.length} 個村莊晉級，${RING[from]}關閉`, ...pass.slice(0, 1));
     const seatOf = v => list.indexOf(v) + 1, day = p => Math.floor((t - p.born) / DAY) + 1; // 給玩家看的天數都是真實時間
    
-    for (const v of pass) if (!v.npc) { const p = w.p[v.owner]; p.old = null; p.hit = t; dirty(v); report(w, p.id, { ...note(v, `晉級成功！你以第 ${seatOf(v)} 名進入${RING[to]}，城鎮已經搬過去。${RING[from]}關閉，沒晉級的村莊都被淘汰。${to ? '' : missing(w, p)}`), zone: 1, up: 1 }); }
-    for (const v of lost) { const p = w.p[v.owner]; p.out = { ring: from, to, rank: seatOf(v), of: list.length, n: PASS[to], t, day: day(p) }; p.trek = null; news(w, t, 'fall', `${v.name}止步${RING[from]}`, v); }
+    for (const v of pass) if (!v.npc) { const p = w.p[v.owner]; p.old = null; p.hit = t; dirty(v); report(w, p.id, { ...note(v, `${rush ? rush.v === v.id ? '你集滿九面王旗，正中央立刻開放。' : `${rush.name}集滿九面王旗，正中央提前開放。` : ''}晉級成功！你以第 ${seatOf(v)} 名進入${RING[to]}，城鎮已經搬過去。${RING[from]}關閉，沒晉級的村莊都被淘汰。${to ? '' : missing(w, p)}`), zone: 1, up: 1 }); }
+    for (const v of lost) { const p = w.p[v.owner]; p.out = { ring: from, to, rank: seatOf(v), of: list.length, n: PASS[to], t, day: day(p), by: rush ? rush.name : undefined }; p.trek = null; news(w, t, 'fall', `${v.name}止步${RING[from]}`, v); }
+    hasten9(w, t);
     if (w.p.me && w.p.me.out) w.over = 1; // 單機：玩家淘汰，這一局結束
   }
   /** 還差哪幾面王旗的提醒 */
@@ -650,9 +655,14 @@
     if (!w.league || w.told === w.league || opensAt(w, w.league - 1) - w.now > hours(w, 36)) return; w.told = w.league; const to = w.league - 1, list = order(w, w.league);
     for (const id in w.p) { const p = w.p[id], i = list.indexOf(w.v[p.v]) + 1; if (p.npc || p.out || !i) continue; report(w, id, { ...note(w.v[p.v], `再 ${Math.max(1, Math.round((opensAt(w, to) - w.now) / 36e5))} 小時${RING[to]}就會開放，${RING[to + 1]}關閉。你的搶奪排第 ${i} 名，前 ${PASS[to]} 名才能晉級${opensAt(w, to) < (w.grace || 0) ? '，這次是更新前的進度，不會淘汰' : i > PASS[to] ? '，快去搶資源，不然會被淘汰' : ''}。${to || i > PASS[0] ? '' : missing(w, p)}`), warn: 1 }); }
   }
+  /** 有人只差一面王旗：提醒其他真人，正中央隨時會提前開放。每個人只提醒一次 */
+  function omen(w, me, home) {
+    if (me.omen) return; me.omen = 1; const list = order(w, 1);
+    for (const id in w.p) { const p = w.p[id], i = list.indexOf(w.v[p.v]) + 1; if (p.npc || p.out || p === me || !i) continue; report(w, id, { ...note(w.v[p.v], `${home.name}已經有 ${LORDS.length - 1} 面王旗。再拿一面，正中央會立刻開放，中圈關閉。你的搶奪排第 ${i} 名，前 ${PASS[0]} 名才能晉級${i > PASS[0] ? '，快去搶資源，不然會被淘汰' : ''}。`), warn: 1 }); }
+  }
   /** 晉級制以前的存檔：已經過了開放日的，直接搬到對的那一圈，真人不淘汰；更新後兩天內的開放日也不淘汰 */
   function enroll(w) {
-    if (w.league != null) { if (w.dates !== OPEN.join()) { w.dates = OPEN.join(); w.grace = 0; w.sooner = 1; } return; } // 開放日改過：舊進度重新給 48 小時，照新日子搬圈時不淘汰真人
+    if (w.league != null) { hasten9(w, w.now); if (w.dates !== OPEN.join()) { w.dates = OPEN.join(); w.grace = 0; w.sooner = 1; } return; } // 開放日改過：舊進度重新給 48 小時，照新日子搬圈時不淘汰真人
     const s = stage(w); w.league = 2; w.grace = 0; w.dates = OPEN.join(); while (w.league > s) climb(w, w.now, true); }
   /* ---------- 建立世界 ---------- */
   function freeSpot(w, gap, near, far, on) {
@@ -1267,6 +1277,8 @@
     if (foe && foe.npc && !me.npc) { if (win) grief(w, v, me, t, flew, took); else react(w, v, me, 'mock', t); } else if (foe && !foe.npc && home.npc && (!m.wave || rnd(w) < .2)) react(w, home, foe, win ? 'gloat' : 'sore', t, took);
     if (home.npc && v.npc) { w.war = (w.war || []).concat({ id: w.id++, t, fromId: home.id, toId: v.id, win, sent, guard, took }).slice(-8); } // 電腦互打的最近幾場，給地圖演出用
     if (down && v.lord && me.flags && !me.flags[v.lord]) { me.flags[v.lord] = 1; news(w, t, 'flag', `${home.name}奪下${v.name}的王旗`, v, home); pen(w, v, me, 'flag', t, 9e4); report(w, me.id, { ...base, type: 'note', text: `奪得${v.name}的王旗，目前 ${Object.keys(me.flags).length}/${LORDS.length} 面。${Object.keys(me.flags).length === LORDS.length ? '可以宣布獨立了。' : ''}` }); }
+    if (down && v.lord && me.npc && !home.lord && !(me.flags && me.flags[v.lord])) { (me.flags ||= {})[v.lord] = 1; news(w, t, 'flag', `${home.name}奪下${v.name}的王旗`, v, home); }
+    if (down && v.lord && me.flags) { if (w.league === 1 && Object.keys(me.flags).length === LORDS.length - 1) omen(w, me, home); hasten9(w, t); }
     if (win && !me.npc) favor(w, me, v, t); if (foe && foe.npc) avenge(w, v, me, t);
     if (flew && (v.lord || v.tier > 2 || !foe.npc || !me.npc || v.clan)) news(w, t, 'fall', `${v.name}被${home.name}打飛了`, { ...v, ...at }, home); // 小村莊互打太常見，不報
     if (win && foe && foe.hold) topple(w, foe, v, t);
@@ -1694,7 +1706,7 @@
   /* ---------- 玩家看得到的資訊 ---------- */
   const fame = (w, v) => (v.npc ? v.folk : v.p.length) + soldiers(w, v);
   /** 晉級名次與倒數；進了正中央就沒有了 */
-  function heat(w, p, v) { if (!w.league || p.out) return null; const l = order(w, w.league), to = w.league - 1, end = opensAt(w, to); return { ring: w.league, to: RING[to], from: RING[to + 1], n: PASS[to], end, rank: l.indexOf(v) + 1, of: l.length, list: l.map(o => ({ vid: o.id, name: o.name, me: o === v, n: Math.round(w.p[o.owner].stat.loot) })), safe: end < (w.grace || 0) }; }
+  function heat(w, p, v) { if (!w.league || p.out) return null; const l = order(w, w.league), to = w.league - 1, end = opensAt(w, to); return { ring: w.league, to: RING[to], from: RING[to + 1], n: PASS[to], end, rank: l.indexOf(v) + 1, of: l.length, list: l.map(o => ({ vid: o.id, name: o.name, me: o === v, n: Math.round(w.p[o.owner].stat.loot) })), safe: end < (w.grace || 0), top: to ? null : Object.values(w.p).filter(q => q.flags && !q.out && w.v[q.v]).map(q => ({ name: w.v[q.v].name, me: q === p, n: Object.keys(q.flags).length })).sort((a, b) => b.n - a.n)[0] }; }
   /** 同盟畫面：全部同盟、我的同盟、邀請、盟友的請求與援軍 */
   function clubs(w, p, v, seen) {
     const all = Object.values(w.clans || {}).map(c => { const men = crowdOf(w, c); return { id: c.id, name: c.name, head: c.head, mine: p.clan === c.id, foe: c.foe && w.clans[c.foe] ? w.clans[c.foe].name : '', until: c.foe ? c.until : 0, men: men.map(o => o.id), pop: men.reduce((n, o) => n + fame(w, o), 0) }; }).filter(c => c.mine || c.men.some(id => seen(id)));
