@@ -210,7 +210,7 @@ select,.f input{height:48px;border:2px solid #9c8a66;border-radius:6px;backgroun
 .of{display:flex;align-items:center;gap:8px;margin:8px 0}
 @media(max-width:350px){.hall{gap:12px;padding-inline:12px}.hall dl{gap:12px}.clans{gap:7px}.clans button{padding:6px;gap:6px}.clans .banner{width:32px;height:43px}.clans small{font-size:12px;white-space:nowrap}}
 .xy{font-weight:500;font-size:.82em;opacity:.78;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:0}
-.xy{margin-left:2px}h2 .xy{font:500 15px "Noto Sans TC",sans-serif;color:var(--soft);opacity:1}
+.xy{margin-left:2px}.xy.to{color:var(--teal);font-weight:700;opacity:1;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:11px 8px;margin:0 -8px 0 -6px}.xy.to:active{opacity:.6}h2 .xy{font:500 15px "Noto Sans TC",sans-serif;color:var(--soft);opacity:1}
 .lord.oath{background:var(--gold);color:var(--ink);border-color:#8a6420}
 .hall.throne{justify-content:center;text-align:center;min-height:210px;background-position:center,center 30%}.hall.throne .crown{display:block;margin:0 auto 8px;filter:drop-shadow(0 5px 10px #000)}.hall.throne>div>b{font-size:30px}
 .man.vow{width:100%;text-align:left;gap:11px;padding:7px 12px 7px 7px;line-height:1.4;border-left:4px solid var(--gold);animation:vow .5s both;animation-delay:calc(var(--i)*.18s + .3s)}.man.vow small{color:var(--ink);font-size:15px}@keyframes vow{from{opacity:0;transform:translateY(10px)}}@media(prefers-reduced-motion:reduce){.man.vow{animation:none}}
