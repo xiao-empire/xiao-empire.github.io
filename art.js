@@ -8,6 +8,18 @@ const Art = (() => {
   const get = (i, src) => new Promise((ok, no) => { i.onload = () => ok(); i.onerror = () => no(new Error(src)); i.src = src; });
   /* 圖分組載入：base 一開始就要；t1~t6 各時代的建築與村民、s1~s4 各階士兵、s5 現代、s6 核武時代的車隊、b1~b6 各時代施工中的建築，用到才抓 */
   const BYTES = { 'grass.webp': 147000 }, home = [], ready = new Set(), going = new Map(); for (const k in ATLAS.g) for (const i of ATLAS.g[k]) { home[i] = k; BYTES[ATLAS.s[i][0]] = ATLAS.s[i][1]; }
+  /* 三族各有一份圖集（ATLAS.r 列出索引檔），圖名與分組前面加代號 v:、r:、m:，用到才抓；0: 是沒有種族的樣子。own 是玩家自己的種族 */
+  const CODE = { viking: 'v', rome: 'r', mongol: 'm' }, known = new Set(), seen = new Map(); let own = '';
+  const code = r => CODE[r] || '0', split = k => k[1] === ':' ? [k[0] === '0' ? '' : k[0], k.slice(2)] : [own, k];
+  const index = c => {
+    if (known.has(c) || !ATLAS.r?.[c]) return Promise.resolve(); const key = 'index ' + c; if (going.has(key)) return going.get(key);
+    const p = fetch(ATLAS.r[c]).then(r => { if (!r.ok) throw new Error(key); return r.json(); }).then(q => {
+      const n = ATLAS.s.length; for (const s of q.s) { ATLAS.s.push(s); BYTES[s[0]] = s[1]; } for (const g in q.g) { ATLAS.g[c + ':' + g] = q.g[g].map(i => i + n); q.g[g].forEach(i => home[i + n] = c + ':' + g); }
+      for (const f in q.f) { const a = q.f[f]; a[0] += n; ATLAS.f[c + ':' + f] = a; } known.add(c); going.delete(key);
+    }); p.catch(() => setTimeout(() => going.delete(key), 20000)); going.set(key, p); return p;
+  };
+  /** 別族的圖最多留四組，太久沒畫到的先丟，手機記憶體才夠；都還在用就先不抓 */
+  const room = () => { const l = [...seen].filter(([k]) => ready.has(k) && k[0] !== own && k !== 'map').sort((a, b) => a[1] - b[1]); if (l.length < 4) return true; if (performance.now() - l[0][1] < 6000) return false; const k = l[0][0]; ready.delete(k); seen.delete(k); ATLAS.g[k].forEach(i => { sheets[i] = null; }); return true; };
   const fetchAll = (list, step) => {
     const got = list.map(() => 0), all = list.reduce((n, [, f]) => n + BYTES[f], 0);
     const tell = () => step?.(Math.min(99, Math.floor(got.reduce((a, b) => a + b, 0) / all * 100)));
@@ -23,13 +35,23 @@ const Art = (() => {
     return Promise.all(list.map(one));
   };
   const files = k => ATLAS.g[k].map(i => [sheets[i] = new Image(), ATLAS.s[i][0]]);
-  const load = (step, need = []) => { const ks = ['base', ...new Set(need)]; return fetchAll([[grass, 'grass.webp'], ...ks.flatMap(files)], step).then(() => { ks.forEach(k => ready.add(k)); step?.(100); }); };
+  const load = async (step, need = []) => { if (own) await index(own).catch(() => {}); const mine = k => own && ATLAS.g[own + ':' + k] ? own + ':' + k : k, ks = ['base', ...new Set([...own ? ['base'] : [], ...need].map(mine))].filter((k, i, a) => a.indexOf(k) === i); return fetchAll([[grass, 'grass.webp'], ...ks.flatMap(files)], step).then(() => { ks.forEach(k => ready.add(k)); step?.(100); }); };
   /** 要一組圖；抓好後 resolve。失敗的話 20 秒後才能再試 */
-  const want = k => {
+  const want = q => {
+    const [c, n] = split(q); if (c && ready.has(c + ':' + n)) return Promise.resolve(); if (c && ATLAS.r?.[c] && !known.has(c)) return index(c).then(() => want(c + ':' + n), e => { if (c === own) return want('0:' + n); throw e; });
+    const k = c && ATLAS.g[c + ':' + n] ? c + ':' + n : n;
     if (ready.has(k) || !ATLAS.g[k]) return Promise.resolve(); if (going.has(k)) return going.get(k);
+    if (c && c !== own) { if (!room()) return Promise.reject(new Error('full')); seen.set(k, performance.now()); }
     const p = fetchAll(files(k)).then(() => { ready.add(k); going.delete(k); }); p.catch(() => setTimeout(() => going.delete(k), 20000)); going.set(k, p); return p;
   };
-  const has = k => ready.has(k), frameOf = name => { const f = ATLAS.f[name]; if (!f) return null; if (ready.has(home[f[0]])) return f; want(home[f[0]]).catch(() => {}); return null; };
+  const has = q => { const [c, n] = split(q); return !!c && ready.has(c + ':' + n) || ready.has(n) && (!c || c === own); };
+  /** 一張圖最合適的版本：本族的優先。[能畫的, 還缺的分組] */
+  const pick = name => {
+    const [c, n] = split(name), f = ATLAS.f[n]; if (c) { const r = ATLAS.f[c + ':' + n]; if (r) { const k = home[r[0]]; if (ready.has(k)) { if (c !== own) seen.set(k, performance.now()); return [r, '']; } return [f && ready.has(home[f[0]]) ? f : null, k === 'map' ? '0:map' : k]; } if (f && ATLAS.r?.[c] && !known.has(c)) return [ready.has(home[f[0]]) ? f : null, c + ':' + home[f[0]]]; }
+    return !f ? [null, ''] : ready.has(home[f[0]]) ? [f, ''] : [null, '0:' + home[f[0]]];
+  };
+  const frameOf = name => { const [f, k] = pick(name); if (k) want(k).catch(() => {}); return f; };
+  const race = r => { const c = CODE[r] || ''; if (c === own) return; own = c; if (c) want(c + ':base').catch(() => {}); };
 
   function poly(g, pts, fill, stroke, w = 1) {
     g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
@@ -54,7 +76,7 @@ const Art = (() => {
 
   /** 圖示：把圖置中塞進正方形畫布 */
   function icon(c, name, size, fill = .94) {
-    const key = name + size + fill; c.need = key; if (c.drawn === key) return; const f = frameOf(name); if (!f) { if (ATLAS.f[name]) want(home[ATLAS.f[name][0]]).then(() => c.isConnected && c.need === key && icon(c, name, size, fill), () => {}); return; } c.drawn = key; c.width = c.height = size * DPR; c.getContext('2d').drawImage(thumb(key, f, size, fill), 0, 0);
+    const id = name + size + fill; c.need = id; const [f, k] = pick(name); if (k) want(k).then(() => c.isConnected && c.need === id && !pick(name)[1] && icon(c, name, size, fill), () => {}); if (!f) return; const key = id + '|' + f.slice(0, 3); if (c.drawn === key) return; c.drawn = key; c.width = c.height = size * DPR; c.getContext('2d').drawImage(thumb(key, f, size, fill), 0, 0);
   }
   /** 圖示第一次要從大圖縮小，手機上很花時間；縮好的存起來，之後開面板直接貼 */
   const thumbs = new Map();
@@ -63,7 +85,7 @@ const Art = (() => {
     g.imageSmoothingQuality = 'high'; g.drawImage(sheets[f[0]], f[1], f[2], f[3], f[4], (c.width - f[3] * k) / 2, (c.height - f[4] * k) / 2, f[3] * k, f[4] * k); if (thumbs.size > 90) thumbs.clear(); thumbs.set(key, c); return c;
   }
   /** 先備好一個圖示；真的有做事才回傳 true。圖還沒下載的不管 */
-  function prep(name, size, fill = .94) { const key = name + size + fill, f = ATLAS.f[name]; if (thumbs.has(key) || !f || !ready.has(home[f[0]])) return false; thumb(key, f, size, fill); return true; }
+  function prep(name, size, fill = .94) { const [f, k] = pick(name), key = name + size + fill + '|' + (f && f.slice(0, 3)); if (k || !f || thumbs.has(key)) return false; thumb(key, f, size, fill); return true; }
 
   /* ---- 地面 ---- */
   let tex = null;
@@ -96,11 +118,11 @@ const Art = (() => {
   return {
     U, RES, P, R, load, line, oval, poly, put, blit, figure, sheep, icon, prep, turf, blob, cliff, pond,
     ground: (n, ts, water) => canvas('G' + ts, [-n / 3 * U - 4, -4, n / 3 * U + 4, n / 3 * U + 52], 1.8, g => townGround(g, n, ts, water)),
-    want, has,
+    want, has, race, code, top: name => pick(name)[0]?.[6] ?? -100,
     /** 城鎮建築的圖名；age 決定外觀等級，v 為變化編號，f 為風車影格 */
     build: (k, age, v = 0, f = 0) => k === 'house' ? `house@${age}_${v % [0, 2, 2, 4, 3, 3, 3][age]}` : k === 'mill' ? `mill@${age}_${f}` : k === 'farm' ? `farm@${age}_${v % 3 ? 0 : 1}` : `${k}@${k === 'lab' || k === 'sam' || k === 'shelter' ? 6 : age}`, // 核武時代的三種建築只有一種樣子
     /** 施工階段圖：1 地基、2 牆、3 蓋一半的屋頂；name 是完成圖的名稱。圖還沒下載好時回傳 null */
     stage: (name, n) => { const s = (name.startsWith('house') ? name : name.split('_')[0]) + '#' + n; return frameOf(s) ? s : null; },
-    site: s => 'site' + s, scaffold: s => 'scaf' + s, node: (k, v) => k + (k === 'berry' ? v % 3 : v), town: (team, b) => `town${b}${team}`, camp: l => 'camp' + l,
+    site: s => 'site' + s, scaffold: s => 'scaf' + s, node: (k, v) => k + (k === 'berry' ? v % 3 : v), town: (team, b, r) => `${code(r)}:town${b}${team}`, camp: l => 'camp' + l,
   };
 })();

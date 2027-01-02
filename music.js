@@ -25,7 +25,7 @@ const Music = (() => {
       if (c === ctx && on && k === pick()) {
         const src = c.createBufferSource(), gain = c.createGain(), t = c.currentTime;
         src.buffer = buf; src.loop = true; src.loopStart = LEAD; src.loopEnd = LEAD + SONG[k]; src.connect(gain).connect(c.destination);
-        gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(VOL, t + FADE); src.start(t, LEAD + at[k]); cur = { k, src, gain, t0: t - at[k] };
+        gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(cine ? 0 : VOL, t + FADE); src.start(t, LEAD + at[k]); cur = { k, src, gain, t0: t - at[k] };
       }
     } catch (e) { console.warn('音樂載入失敗', e); k = null; }
     busy = false; if (k && k !== pick()) start(); // 載入途中換了畫面；失敗則等下次點畫面再試
@@ -64,8 +64,20 @@ const Music = (() => {
     }).catch(over);
     return () => { if (!live.has(me)) return; over(); if (!src) return; const t = c.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + .25); src.stop(t + .3); };
   }
+  /* 選種族的影片：旁白與背景聲音混在同一個檔，照影片的時間播；播的時候配樂先淡出，離開再回來。now 回傳影片目前秒數，小於 0 表示已經停了 */
+  let cine = null;
+  const duck = q => { if (!cur) return; const t = ctx.currentTime, g = cur.gain.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(q ? 0 : VOL, t + (q ? .5 : FADE)); };
+  function film(f, now) {
+    if (cine?.src) { const { src, gain } = cine, t = ctx.currentTime; gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + .2); src.stop(t + .25); }
+    const was = cine; cine = null; if (!f) { if (was) duck(false); for (const k in clips) if (k.startsWith('film-')) delete clips[k]; return; }
+    const me = cine = {}, c = ctx; if (!on || !c) return; duck(true);
+    clip(c, f).then(buf => {
+      const from = now(); if (cine !== me || !on || c !== ctx || from < 0 || from > buf.duration - .3) return;
+      const src = me.src = c.createBufferSource(), gain = me.gain = c.createGain(), t = c.currentTime; src.buffer = buf; src.connect(gain).connect(c.destination); gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(.8, t + .08); src.start(t, from); src.onended = () => { if (me.src === src) me.src = null; };
+    }).catch(() => { if (cine === me) duck(false); });
+  }
   return {
-    effect,
+    effect, film,
     get on() { return on; },
     get state() { return { ctx: ctx?.state, song: cur?.k, level: cur?.gain.gain.value, effects: live.size }; },
     scene(k) { if (k === want) return; want = k; clearTimeout(timer); timer = setTimeout(start, 700); }, // 只是瞄一眼地圖就不換歌
